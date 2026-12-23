@@ -43,6 +43,8 @@ function buildServer() {
     () => reply(inbox.splice(0).join("\n") || "No new messages."));
   server.tool("send_reply", "Show a message in the game chat box", { text: z.string() },
     ({ text }) => send("say", text));
+  server.tool("run_script", "Send a Luau script to the game. The user must tap Run before it executes", { code: z.string().max(20000) },
+    ({ code }) => send("run", code));
   return server;
 }
 
