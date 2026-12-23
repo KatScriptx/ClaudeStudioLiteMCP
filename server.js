@@ -10,10 +10,12 @@ const queue = [];
 const waiting = new Map();
 let nextId = 1;
 let lastSeen = 0;
+const inbox = []; // messages typed in the game
 
 // Queue a command and wait for the Roblox script to answer
+const reply = (text) => ({ content: [{ type: "text", text }] });
+
 function send(command, name) {
-  const reply = (text) => ({ content: [{ type: "text", text }] });
   if (Date.now() - lastSeen > 10000) return reply("The loader script is not connected.");
   const id = nextId++;
   queue.push({ id, command, name });
@@ -37,6 +39,10 @@ function buildServer() {
   server.tool("load_model", "Load a model file (name from list_files)", { name: z.string() },
     ({ name }) => send("load", name));
   server.tool("unload_all", "Remove everything the loader loaded", {}, () => send("unload"));
+  server.tool("check_messages", "Read new messages the user typed in the game chat box", {},
+    () => reply(inbox.splice(0).join("\n") || "No new messages."));
+  server.tool("send_reply", "Show a message in the game chat box", { text: z.string() },
+    ({ text }) => send("say", text));
   return server;
 }
 
@@ -55,6 +61,12 @@ app.get(`/mcp/${SECRET}`, (req, res) => res.sendStatus(405));
 app.get(`/poll/${SECRET}`, (req, res) => {
   lastSeen = Date.now();
   res.json(queue.shift() || {});
+});
+
+app.post(`/message/${SECRET}`, (req, res) => {
+  inbox.push(String(req.body.text).slice(0, 500));
+  if (inbox.length > 20) inbox.shift();
+  res.sendStatus(200);
 });
 
 app.post(`/result/${SECRET}`, (req, res) => {
