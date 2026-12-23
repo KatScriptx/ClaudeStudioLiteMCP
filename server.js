@@ -4,7 +4,7 @@ const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { StreamableHTTPServerTransport } = require("@modelcontextprotocol/sdk/server/streamableHttp.js");
 
 const SECRET = process.env.SECRET;
-if (!SECRET || SECRET.length < 16) throw new Error("Set SECRET (16+ letters and numbers)");
+if (!SECRET || SECRET.length < 8) throw new Error("Set SECRET (8+ letters and numbers)");
 
 const queue = [];
 const waiting = new Map();
