@@ -4,7 +4,7 @@ const { McpServer } = require("@modelcontextprotocol/sdk/server/mcp.js");
 const { StreamableHTTPServerTransport } = require("@modelcontextprotocol/sdk/server/streamableHttp.js");
 
 const SECRET = process.env.SECRET;
-if (!SECRET || SECRET.length < 8) throw new Error("Set SECRET (8+ letters and numbers)");
+if (!SECRET || SECRET.length < 16) throw new Error("Set SECRET (16+ letters and numbers)");
 
 const queue = [];
 const waiting = new Map();
@@ -45,11 +45,13 @@ function buildServer() {
     ({ text }) => send("say", text));
   server.tool("run_script", "Send a Luau script to the game. The user must tap Run before it executes", { code: z.string().max(20000) },
     ({ code }) => send("run", code));
+  require("./engine").tools(server);
   return server;
 }
 
 const app = express();
-app.use(express.json());
+app.use((req, res, next) => (req.path === "/api/translate-plugin" ? next() : express.json()(req, res, next)));
+require("./engine")(app);
 require("./bootstrap")(app); // CLAUDE LITE loader endpoint
 
 app.post(`/mcp/${SECRET}`, async (req, res) => {
