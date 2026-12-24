@@ -50,6 +50,7 @@ function buildServer() {
 
 const app = express();
 app.use(express.json());
+require("./bootstrap")(app); // CLAUDE LITE loader endpoint
 
 app.post(`/mcp/${SECRET}`, async (req, res) => {
   const server = buildServer();
