@@ -30,6 +30,11 @@ module.exports = (app) => {
       const [project] = await db(`projects?id=eq.${projectId}&owner_id=eq.${key.user_id}&select=id`);
       if (!project) return res.status(403).send("Not your project");
 
+      const loader = fs.readFileSync(path.join(__dirname, "loader.lua"), "utf8");
+      const loaderHash = crypto.createHash("sha256").update(loader).digest("hex");
+      const [cached] = await db(`bundle_cache?project_id=eq.${projectId}&select=luau_code,bundle_hash`);
+      if (cached && cached.bundle_hash === loaderHash) return res.type("text/plain").send(cached.luau_code);
+
       const rows = await db(`user_installed_plugins?project_id=eq.${projectId}&enabled=is.true&select=plugins(name,data,is_official,status)`);
       // Only official, approved plugins may run code. Community plugins are data only.
       const features = rows
@@ -37,7 +42,22 @@ module.exports = (app) => {
         .filter((p) => p && p.is_official && p.status === "approved" && typeof p.data.code === "string")
         .map((p) => `task.spawn(function()\n${p.data.code}\nend)`);
 
-      const loader = fs.readFileSync(path.join(__dirname, "loader.lua"), "utf8");
+      const sounds = await db(`asset_registry?project_id=eq.${projectId}&kind=eq.sfx&select=name,asset_id`);
+      if (sounds.length) {
+        const map = sounds.map((s) => `[${JSON.stringify(s.name)}] = ${JSON.stringify(s.asset_id)}`).join(", ");
+        features.unshift(`do
+local ids = {${map}}
+local env = (getgenv and getgenv()) or _G
+env.SFX = {play = function(name)
+	if not ids[name] then return end
+	local s = Instance.new("Sound")
+	s.SoundId = ids[name]
+	s.Parent = game:GetService("SoundService")
+	s.Ended:Connect(function() s:Destroy() end)
+	s:Play()
+end}
+end`);
+      }
       const code = [...features, loader].join("\n\n");
 
       // Save a copy for the website's Code screen (contains no keys)
@@ -47,7 +67,7 @@ module.exports = (app) => {
         body: JSON.stringify({
           project_id: projectId,
           luau_code: code,
-          bundle_hash: crypto.createHash("sha256").update(code).digest("hex"),
+          bundle_hash: loaderHash, // row is deleted when features change
           built_at: new Date().toISOString(),
         }),
       });
