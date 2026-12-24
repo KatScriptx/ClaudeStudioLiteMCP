@@ -153,6 +153,22 @@ module.exports = (server) => {
     ({ tool, arguments: args }) =>
       withPenpot((client) => client.callTool({ name: tool, arguments: JSON.parse(args) }, undefined, { timeout: 55000 })));
 
+  server.tool("penpot_new_file",
+    "Create a new Penpot design file through the API. Returns fileId and pageId for penpot_api_add, so no link is needed",
+    { name: z.string().min(1).max(100) },
+    async ({ name }) => {
+      if (!API_TOKEN) return fail("Set PENPOT_ACCESS_TOKEN in Render first");
+      try {
+        const profile = await api("get-profile", {});
+        const file = await api("create-file", { name, projectId: profile.defaultProjectId });
+        const pageId = file.data?.pages?.[0] || (await api("get-file", { id: file.id })).data.pages[0];
+        const link = `https://design.penpot.app/#/workspace?team-id=${profile.defaultTeamId}&file-id=${file.id}&page-id=${pageId}`;
+        return reply(JSON.stringify({ fileId: file.id, pageId, link }));
+      } catch (e) {
+        return fail("Penpot API error: " + String(e.message).split(API_TOKEN).join("[token]"));
+      }
+    });
+
   server.tool("penpot_api_add",
     "Add rectangles, circles, boards and text to a Penpot page through the API, no open tab needed. " +
     "Supports gradients, strokes and nesting inside boards. " +
