@@ -104,6 +104,13 @@ module.exports = (app) => {
     }
   });
 
+  app.post("/convert/:secret", (req, res) => {
+    if (req.params.secret !== process.env.SECRET) return res.sendStatus(404);
+    const { filename, content } = req.body || {};
+    if (typeof filename !== "string" || typeof content !== "string") return res.sendStatus(400);
+    res.json(translate(filename, content));
+  });
+
   app.get("/api/export", route(async (req, res, project_id) => {
     const rows = await db(`user_installed_plugins?project_id=eq.${project_id}&enabled=is.true&select=plugins(name,version,data,is_official)`);
     const xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
