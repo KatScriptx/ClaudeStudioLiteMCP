@@ -77,6 +77,7 @@ function buildServer() {
     "Just create meshes: export is automatic. 1 unit = 1 stud, Z is up. Colors and materials are not kept.",
     { name: z.string(), code: z.string().max(20000) }, runBlender);
   require("./engine").tools(server);
+  require("./penpot")(server);
   return server;
 }
 
