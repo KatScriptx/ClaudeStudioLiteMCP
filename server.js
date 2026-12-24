@@ -78,6 +78,38 @@ function buildServer() {
     { name: z.string(), code: z.string().max(20000) }, runBlender);
   require("./engine").tools(server);
   require("./penpot")(server);
+  server.tool("create_script",
+    "Create or update a saved script in Studio Lite. Code must be Lua 5.1. The user must tap Run.",
+    {
+      name: z.string().regex(/^[\w ]+$/),
+      className: z.enum(["Script", "LocalScript", "ModuleScript"]),
+      code: z.string().max(18000),
+    },
+    ({ name, className, code }) => {
+      let eq = "=";
+      while ((code + "]").includes(`]${eq}]`)) eq += "=";
+      return send("run", `
+local name, class = "${name}", "${className}"
+local target, template
+for _, d in ipairs(game:GetDescendants()) do
+  if d.ClassName == class and d:FindFirstChild("SL_CodeTextBox") then
+    template = template or d
+    if d.Name == name then target = d end
+  end
+end
+if not target then
+  assert(template, "Insert one " .. class .. " with Studio Lite's button first")
+  target = template:Clone()
+  for _, c in ipairs(target:GetChildren()) do
+    if c.Name ~= "SL_CodeTextBox" then c:Destroy() end
+  end
+  target.Name = name
+  target.Parent = template.Parent
+end
+target.SL_CodeTextBox.Text = [${eq}[
+${code}]${eq}]
+`);
+    });
   return server;
 }
 
