@@ -93,6 +93,17 @@ module.exports = (app) => {
     res.json({ imported: await importManifest(projectId, req.body.assets) });
   }));
 
+  app.get("/features/:secret", async (req, res) => {
+    if (req.params.secret !== process.env.SECRET) return res.sendStatus(404);
+    try {
+      const rows = await db("plugins?is_official=is.true&status=eq.approved&select=name,data&order=name");
+      res.json(rows.filter((p) => p.data.code).map((p) => ({ name: p.name, code: p.data.code })));
+    } catch (e) {
+      console.error(e.message);
+      res.status(500).send("Check SUPABASE_SECRET_KEY");
+    }
+  });
+
   app.get("/api/export", route(async (req, res, project_id) => {
     const rows = await db(`user_installed_plugins?project_id=eq.${project_id}&enabled=is.true&select=plugins(name,version,data,is_official)`);
     const xml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
