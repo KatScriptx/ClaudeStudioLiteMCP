@@ -110,6 +110,12 @@ target.SL_CodeTextBox.Text = [${eq}[
 ${code}]${eq}]
 `);
     });
+    server.tool("read_explorer", "List the game tree, or read a script by path like ServerScriptService/Main",
+    { path: z.string().default("") }, ({ path }) => send("explore", path));
+  server.tool("save_script", "Create or update a script in Explorer (user taps Run to approve)",
+    { className: z.enum(["Script", "LocalScript", "ModuleScript"]), name: z.string().regex(/^[\w ]+$/), code: z.string().max(18000) },
+    ({ className, name, code }) => send("save", `${className}\n${name}\n${code}`));
+  server.tool("undo_save", "Undo the last saved script", {}, () => send("undo"));
   return server;
 }
 
