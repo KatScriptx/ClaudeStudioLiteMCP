@@ -41,6 +41,11 @@ function buildServer() {
   server.tool("unload_all", "Remove everything the loader loaded", {}, () => send("unload"));
   server.tool("check_messages", "Read new messages the user typed in the game chat box", {},
     () => reply(inbox.splice(0).join("\n") || "No new messages."));
+  server.tool("wait_for_message", "Wait up to 45 seconds for a game chat message. To keep listening, call again", {},
+    async () => {
+      for (let i = 0; i < 45 && !inbox.length; i++) await new Promise((r) => setTimeout(r, 1000));
+      return reply(inbox.splice(0).join("\n") || "No new messages.");
+    });
   server.tool("send_reply", "Show a message in the game chat box", { text: z.string() },
     ({ text }) => send("say", text));
   server.tool("run_script", "Send a Luau script to the game. The user must tap Run before it executes", { code: z.string().max(20000) },
