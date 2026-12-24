@@ -18,6 +18,24 @@ function tokens(data, warnings) {
     else warnings.push(`Skipped color ${n}`);
   }
   for (const [n, r] of Object.entries(data.radius || {})) out.push(`Theme.radius[${q(n)}] = UDim.new(0, ${Number(r) || 0})`);
+  const num = (x, d) => (Number.isFinite(Number(x)) ? Number(x) : d);
+  const layouts = Object.entries(data.layouts || {}).map(([n, l]) =>
+    `[${q(n)}] = {Enum.FillDirection.${l.direction === "horizontal" ? "Horizontal" : "Vertical"}, ${num(l.padding, 6)}}`);
+  const sizes = Object.entries(data.constraints || {}).map(([n, c]) =>
+    `[${q(n)}] = {Vector2.new(${num(c.minW, 0)}, ${num(c.minH, 0)}), Vector2.new(${num(c.maxW, 10000)}, ${num(c.maxH, 10000)})}`);
+  out.push(`local layouts = {${layouts.join(", ")}}
+local sizes = {${sizes.join(", ")}}
+function Theme.layout(gui, name)
+	local l = Instance.new("UIListLayout")
+	l.FillDirection = layouts[name][1]
+	l.Padding = UDim.new(0, layouts[name][2])
+	l.Parent = gui
+end
+function Theme.constrain(gui, name)
+	local c = Instance.new("UISizeConstraint")
+	c.MinSize, c.MaxSize = sizes[name][1], sizes[name][2]
+	c.Parent = gui
+end`);
   out.push(`function Theme.corner(gui, name)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = Theme.radius[name] or UDim.new(0, 8)
@@ -83,7 +101,7 @@ module.exports = function translate(filename, content) {
     if (ext === "rbxmx") return done("rbxmx-parser", rbxmx(content, warnings));
     if (ext === "json") {
       const data = JSON.parse(content);
-      if (data.colors || data.radius) return done("penpot-tokens", tokens(data, warnings));
+      if (data.colors || data.radius || data.layouts || data.constraints) return done("penpot-tokens", tokens(data, warnings));
       return done("json", "return " + lua(data));
     }
     if (ext === "csv") return done("csv", csv(content));
