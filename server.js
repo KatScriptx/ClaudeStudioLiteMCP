@@ -110,11 +110,24 @@ target.SL_CodeTextBox.Text = [${eq}[
 ${code}]${eq}]
 `);
     });
-    server.tool("read_explorer", "List the game tree, or read a script by path like ServerScriptService/Main",
-    { path: z.string().default("") }, ({ path }) => send("explore", path));
-  server.tool("save_script", "Create or update a script in Explorer (user taps Run to approve)",
-    { className: z.enum(["Script", "LocalScript", "ModuleScript"]), name: z.string().regex(/^[\w ]+$/), code: z.string().max(18000) },
-    ({ className, name, code }) => send("save", `${className}\n${name}\n${code}`));
+      server.tool("read_explorer",
+    "List the game tree, or read a folder or script by path like ServerScriptService/Main. Use offset if the result was cut off",
+    { path: z.string().default(""), offset: z.number().int().positive().optional() },
+    ({ path, offset }) => send("explore", `${path}\n${offset || 1}`));
+  server.tool("read_output", "Read recent prints, warnings and errors from the Output", {}, () => send("output"));
+  server.tool("read_properties", "Read an object's properties by path like Workspace/Baseplate",
+    { path: z.string() }, ({ path }) => send("props", path));
+  server.tool("search_scripts", "Find text in all scripts",
+    { query: z.string().min(1).max(200) }, ({ query }) => send("search", query));
+  server.tool("save_script",
+    "Create or update a script (user taps Run to approve). path is the parent, like StarterGui/Menu, and must already exist",
+    {
+      className: z.enum(["Script", "LocalScript", "ModuleScript"]),
+      name: z.string().regex(/^[\w ]+$/),
+      code: z.string().max(18000),
+      path: z.string().regex(/^[^\r\n]*$/).default(""),
+    },
+    ({ className, name, code, path }) => send("save", `${className}\n${path}\n${name}\n${code}`));
   server.tool("undo_save", "Undo the last saved script", {}, () => send("undo"));
   return server;
 }
