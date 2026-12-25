@@ -78,6 +78,7 @@ function buildServer() {
     { name: z.string(), code: z.string().max(20000) }, runBlender);
   require("./engine").tools(server);
   require("./penpot")(server);
+  require("./art")(server);
   server.tool("create_script",
     "Create or update a saved script in Studio Lite. Code must be Lua 5.1. The user must tap Run.",
     {
