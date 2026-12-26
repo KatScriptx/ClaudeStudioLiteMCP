@@ -81,6 +81,7 @@ function buildServer() {
   require("./engine").tools(server);
   require("./penpot")(server);
   require("./art")(server);
+  require("./ipadblender")(server);
   server.tool("create_script",
     "Create or update a saved script in Studio Lite. Code must be Lua 5.1. The user must tap Run.",
     {
