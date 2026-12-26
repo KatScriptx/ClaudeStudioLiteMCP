@@ -35,7 +35,7 @@ function send(command, name) {
 }
 
 // Run Python on the Blender service, then send the OBJ into the game
-async function runBlender({ name, code }) {
+async function runBlender({ name, code, upload }) {
   if (!BLENDER_URL) return reply("Set BLENDER_URL and BLENDER_SECRET in Render first");
   if (Date.now() - lastSeen > 10000) return reply("The loader script is not connected.");
   let result;
@@ -52,7 +52,9 @@ async function runBlender({ name, code }) {
     return reply("Couldn't reach the Blender service (it may be waking up, try again): " + e.message);
   }
   if (result.error) return reply("Blender error:\n" + result.error);
-  return send("obj", name.replace(/[\r\n]/g, " ") + "\n" + result.obj);
+  const loaded = await send("obj", name.replace(/[\r\n]/g, " ") + "\n" + result.obj);
+  if (upload === false) return loaded;
+  return reply(loaded.content[0].text + "\n" + await require("./meshupload").uploadModel(name, result.obj));
 }
 
 function buildServer() {
@@ -75,7 +77,7 @@ function buildServer() {
   server.tool("run_blender",
     "Run Blender Python (bpy) and insert the result into the game. The scene starts empty and bpy is already imported. " +
     "Just create meshes: export is automatic. 1 unit = 1 stud, Z is up. Colors and materials are not kept.",
-    { name: z.string(), code: z.string().max(20000) }, runBlender);
+    { name: z.string(), code: z.string().max(20000), upload: z.boolean().optional().describe("Upload to Roblox as a Model, default true") }, runBlender);
   require("./engine").tools(server);
   require("./penpot")(server);
   require("./art")(server);
