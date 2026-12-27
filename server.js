@@ -133,6 +133,7 @@ ${code}]${eq}]
     },
     ({ className, name, code, path }) => send("save", `${className}\n${path}\n${name}\n${code}`));
   server.tool("undo_save", "Undo the last saved script", {}, () => send("undo"));
+  require("./refs")(server);
   return server;
 }
 
