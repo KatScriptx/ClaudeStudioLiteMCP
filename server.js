@@ -155,9 +155,16 @@ app.get(`/poll/${SECRET}`, (req, res) => {
   res.json(queue.shift() || {});
 });
 
-app.post(`/message/${SECRET}`, (req, res) => {
-  inbox.push(String(req.body.text).slice(0, 500));
+function keep(text) {
+  inbox.push(text);
   if (inbox.length > 20) inbox.shift();
+}
+// Claude through OpenRouter answers first; the MCP inbox is the backup
+const agent = require("./openrouter")(buildServer, (text) => send("say", text), keep);
+
+app.post(`/message/${SECRET}`, (req, res) => {
+  const text = String(req.body.text).slice(0, 500);
+  if (!agent.take(text, req.body.model)) keep(text);
   res.sendStatus(200);
 });
 
