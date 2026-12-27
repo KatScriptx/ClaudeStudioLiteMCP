@@ -9,6 +9,8 @@ const BASE = process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
 const HIDDEN = ["check_messages", "wait_for_message", "send_reply"]; // replies are sent automatically
 const SCRIPT_RESULT = /^Script (ran|error|cancelled)/;
 const MAX_STEPS = 12;
+// Prompt caching: repeated input costs 10% of the normal price. 5 minutes by default, or set "1h".
+const CACHE = { type: "ephemeral", ...(process.env.OPENROUTER_CACHE_TTL === "1h" && { ttl: "1h" }) };
 
 const SYSTEM = `You are Claude, building a Roblox game with the user. They use RuStudio on an iPad and read your replies in a small in-game panel.
 Reply in a few short sentences, plain text, no markdown. They type casually, so read for intent.
@@ -41,7 +43,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
     const res = await fetch(`${BASE}/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, messages, tools, max_tokens: 12000 }),
+      body: JSON.stringify({ model, messages, tools, max_tokens: 12000, cache_control: CACHE }),
       signal: AbortSignal.timeout(180000),
     });
     const data = await res.json().catch(() => ({}));
@@ -89,6 +91,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
     const turn = [{ role: "user", content: note + text }];
     note = "";
     let cost = 0;
+    let cached = 0;
     try {
       say(`${model.name} is thinking...`);
       for (let step = 0; step < MAX_STEPS && !stopped; step++) {
@@ -97,8 +100,10 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
           const { reasoning, reasoning_details, ...rest } = m;
           return rest;
         });
-        const data = await ask(model.id, [{ role: "system", content: SYSTEM }, ...history], tools);
+        const data = await ask(model.id, [{ role: "system", content: [{ type: "text", text: SYSTEM, cache_control: CACHE }] }, ...history], tools);
         cost += (data.usage && data.usage.cost) || 0;
+        const details = (data.usage && data.usage.prompt_tokens_details) || {};
+        cached += details.cached_tokens || 0;
         const message = data.choices[0].message;
         writers.set(message, model.id);
         turn.push(message);
@@ -113,8 +118,9 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
         if (images.length) turn.push({ role: "user", content: images });
         if (step === MAX_STEPS - 1) say("I hit my step limit. Say 'continue' if it isn't finished.");
       }
-      turns = [...turns, turn].slice(-4); // short memory keeps the cost down
-      if (cost) say(`(${model.name}, this cost $${cost.toFixed(3)})`);
+      turns = [...turns, turn];
+      if (turns.length > 6) turns = turns.slice(-3); // trim in batches so the cache keeps matching
+      if (cost) say(`(${model.name}, this cost $${cost.toFixed(3)}, ${cached} tokens from cache)`);
     } finally {
       await client.close().catch(() => {});
       await server.close().catch(() => {});
