@@ -1,14 +1,10 @@
-// Answers messages typed in the game with Claude through OpenRouter, using this server's own tools.
-// Off unless OPENROUTER_API_KEY is set. Start a message with "mcp " to send it to claude.ai instead.
+// Plugin button on Opus: answered here through OpenRouter, using this server's own tools.
+// Plugin button on Sonnet: left in the MCP inbox for the claude.ai chat.
 const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
 const { InMemoryTransport } = require("@modelcontextprotocol/sdk/inMemory.js");
 
 const KEY = process.env.OPENROUTER_API_KEY;
-// picked with the button in the plugin
-const MODELS = {
-  sonnet: { name: "Sonnet", id: process.env.OPENROUTER_MODEL || "~anthropic/claude-sonnet-latest" },
-  opus: { name: "Opus", id: process.env.OPENROUTER_OPUS_MODEL || "anthropic/claude-opus-5.6" },
-};
+const OPUS = { name: "Opus", id: process.env.OPENROUTER_OPUS_MODEL || "anthropic/claude-opus-5.6" };
 const BASE = process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
 const HIDDEN = ["check_messages", "wait_for_message", "send_reply"]; // replies are sent automatically
 const SCRIPT_RESULT = /^Script (ran|error|cancelled)/;
@@ -151,7 +147,8 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
         return working; // no paid call just because a script finished
       }
       const command = text.trim().toLowerCase();
-      if (command.startsWith("mcp ")) return false;
+      // Sonnet goes to claude.ai, except "stop" while Opus is working
+      if (choice !== "opus" && !(working && command === "stop")) return false;
       if (command === "new chat") { turns = []; note = ""; say("Started a new chat."); return true; }
       if (command === "stop") {
         stopped = true;
@@ -160,7 +157,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
         say("Stopping.");
         return true;
       }
-      pending.push({ text, model: choice === "opus" ? MODELS.opus : MODELS.sonnet });
+      pending.push({ text, model: OPUS });
       work();
       return true;
     },
