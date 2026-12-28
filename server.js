@@ -135,6 +135,7 @@ ${code}]${eq}]
   server.tool("undo_save", "Undo the last saved script", {}, () => send("undo"));
   require("./refs")(server);
   require("./obsidian")(server);
+  require("./team")(server);
   return server;
 }
 
