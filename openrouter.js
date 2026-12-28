@@ -31,6 +31,7 @@ const SYSTEM = `You are Claude, building a Roblox game with the user. They use R
 Reply in a few short sentences, plain text, no markdown. They type casually, so read for intent.
 Scripts you send only run after the user taps Run; you then get "Script ran" or the error. Fix errors yourself.
 Organize code like a developer: folders, RemoteEvents, ModuleScripts, server-side checks. Don't put everything in one script.
+For models, call preview_blender first, look at the pictures and improve them before run_blender.
 Make changes reversible and never delete the user's work without being asked. If you can't check something, say so.`;
 
 module.exports = (buildServer, say, keepForClaudeApp) => {
@@ -46,6 +47,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
     read_explorer: "Reading your game", read_properties: "Checking properties", search_scripts: "Searching scripts",
     read_output: "Reading the Output", run_script: "Writing a script", save_script: "Saving a script",
     get_references: "Looking at your pictures", run_blender: "Modelling in Blender",
+    preview_blender: "Looking at the model",
   };
 
   async function connect() {

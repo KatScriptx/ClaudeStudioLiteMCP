@@ -35,10 +35,9 @@ function send(command, name) {
 }
 
 // Run Python on the Blender service, then send the OBJ into the game
-async function runBlender({ name, code, upload }) {
-  if (!BLENDER_URL) return reply("Set BLENDER_URL and BLENDER_SECRET in Render first");
-  if (Date.now() - lastSeen > 10000) return reply("The loader script is not connected.");
-  let result;
+// Sends the code to the Blender service: { obj, images } or { error }
+async function askBlender(code) {
+  if (!BLENDER_URL) return { error: "Set BLENDER_URL and BLENDER_SECRET in Render first" };
   try {
     const res = await fetch(`${BLENDER_URL}/run`, {
       method: "POST",
@@ -46,15 +45,35 @@ async function runBlender({ name, code, upload }) {
       body: JSON.stringify({ code }),
       signal: AbortSignal.timeout(120000),
     });
-    if (!res.ok) return reply(`Blender service returned ${res.status}. Check BLENDER_URL and BLENDER_SECRET.`);
-    result = await res.json();
+    if (!res.ok) return { error: `Blender service returned ${res.status}. Check BLENDER_URL and BLENDER_SECRET.` };
+    const result = await res.json();
+    return result.error ? { error: "Blender error:\n" + result.error } : result;
   } catch (e) {
-    return reply("Couldn't reach the Blender service (it may be waking up, try again): " + e.message);
+    return { error: "Couldn't reach the Blender service (it may be waking up, try again): " + e.message };
   }
-  if (result.error) return reply("Blender error:\n" + result.error);
+}
+
+// The pictures of the model, so Claude can see what it made
+function withPictures(text, images = []) {
+  const note = images.length
+    ? "\nPictures below: front-right and back-left views. Check the shape, and fix it if it looks wrong. Colors shown here are not kept in the game."
+    : "\n(No preview picture this time)";
+  return { content: [{ type: "text", text: text + note }, ...images.map((data) => ({ type: "image", data, mimeType: "image/png" }))] };
+}
+
+async function previewBlender({ code }) {
+  const result = await askBlender(code);
+  return result.error ? reply(result.error) : withPictures("Preview only, nothing was added to the game.", result.images);
+}
+
+async function runBlender({ name, code, upload }) {
+  if (Date.now() - lastSeen > 10000) return reply("The loader script is not connected.");
+  const result = await askBlender(code);
+  if (result.error) return reply(result.error);
   const loaded = await send("obj", name.replace(/[\r\n]/g, " ") + "\n" + result.obj);
-  if (upload === false) return loaded;
-  return reply(loaded.content[0].text + "\n" + await require("./meshupload").uploadModel(name, result.obj));
+  let text = loaded.content[0].text;
+  if (upload !== false) text += "\n" + await require("./meshupload").uploadModel(name, result.obj);
+  return withPictures(text, result.images);
 }
 
 function buildServer() {
@@ -74,9 +93,13 @@ function buildServer() {
     ({ text }) => send("say", text));
   server.tool("run_script", "Send a Luau script to the game. The user must tap Run before it executes", { code: z.string().max(20000) },
     ({ code }) => send("run", code));
+  server.tool("preview_blender",
+    "See what Blender Python (bpy) code looks like, as pictures, without adding it to the game. Same rules as run_blender. " +
+    "Use this first and improve the model until it looks right, then call run_blender once.",
+    { code: z.string().max(20000) }, previewBlender);
   server.tool("run_blender",
     "Run Blender Python (bpy) and insert the result into the game. The scene starts empty and bpy is already imported. " +
-    "Just create meshes: export is automatic. 1 unit = 1 stud, Z is up. Colors and materials are not kept.",
+    "Just create meshes: export is automatic. 1 unit = 1 stud, Z is up. Colors and materials are not kept in the game. Returns pictures of the model.",
     { name: z.string(), code: z.string().max(20000), upload: z.boolean().optional().describe("Upload to Roblox as a Model, default true") }, runBlender);
   require("./engine").tools(server);
   require("./penpot")(server);
