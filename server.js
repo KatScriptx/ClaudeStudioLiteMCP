@@ -136,6 +136,8 @@ ${code}]${eq}]
   require("./refs")(server);
   require("./obsidian")(server);
   require("./team")(server);
+  require("./wiki_images")(server);
+  require("./wiki_pages")(server);
   return server;
 }
 
