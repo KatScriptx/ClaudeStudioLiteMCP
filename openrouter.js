@@ -26,6 +26,12 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
   let scriptWaiter = null;
   let note = "";
   const writers = new WeakMap(); // which model wrote each reply
+  const chats = new Map(); // chat id -> past turns
+  const STATUS = {
+    read_explorer: "Reading your game", read_properties: "Checking properties", search_scripts: "Searching scripts",
+    read_output: "Reading the Output", run_script: "Writing a script", save_script: "Saving a script",
+    get_references: "Looking at your pictures", run_blender: "Modelling in Blender",
+  };
 
   async function connect() {
     const server = buildServer();
@@ -80,20 +86,32 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
     let text = out.join("\n").slice(0, 12000) || "Done";
     if (text.startsWith("Waiting for the user to tap Run")) {
       say("Tap Run to apply the change.");
+      say("[status]Waiting for you to tap Run...");
       text = await waitForScript();
     }
     return text;
   }
 
-  async function answer({ text, model }) {
+  async function answer({ text, model, chat, history: seed }) {
     stopped = false;
+    // Reopened chat or restarted server: rebuild memory from what the plugin saved
+    if (chat) {
+      turns = chats.get(chat) || [];
+      if (!turns.length && Array.isArray(seed)) {
+        const past = seed.slice(-8)
+          .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+          .map((m) => ({ role: m.role, content: m.content.slice(0, 1500) }));
+        while (past.length && past[0].role !== "user") past.shift();
+        if (past.length) turns = [past];
+      }
+    }
     const { client, server, tools } = await connect();
     const turn = [{ role: "user", content: note + text }];
     note = "";
     let cost = 0;
     let cached = 0;
     try {
-      say(`${model.name} is thinking...`);
+      say("[status]Thinking...");
       for (let step = 0; step < MAX_STEPS && !stopped; step++) {
         const history = [...turns.flat(), ...turn].map((m) => {
           if (!writers.has(m) || writers.get(m) === model.id) return m;
@@ -112,6 +130,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
         if (!calls.length) break;
         const images = [];
         for (const call of calls) {
+          if (!stopped) say(`[status]${STATUS[call.function.name] || "Working"}...`);
           const content = stopped ? "Stopped by the user" : await runTool(client, call, images);
           turn.push({ role: "tool", tool_call_id: call.id, content });
         }
@@ -120,7 +139,11 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
       }
       turns = [...turns, turn];
       if (turns.length > 6) turns = turns.slice(-3); // trim in batches so the cache keeps matching
-      if (cost) say(`(${model.name}, this cost $${cost.toFixed(3)}, ${cached} tokens from cache)`);
+      if (chat) {
+        chats.delete(chat);
+        chats.set(chat, turns);
+        if (chats.size > 20) chats.delete(chats.keys().next().value);
+      }
     } finally {
       await client.close().catch(() => {});
       await server.close().catch(() => {});
@@ -141,11 +164,12 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
       }
     }
     working = false;
+    say("[done]"); // the plugin stops its animation
   }
 
   return {
     // true = handled here, false = leave it for the MCP inbox
-    take(text, choice) {
+    take(text, choice, chat, history) {
       if (!KEY) return false;
       if (SCRIPT_RESULT.test(text)) {
         if (scriptWaiter) scriptWaiter(text);
@@ -155,15 +179,16 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
       const command = text.trim().toLowerCase();
       // Sonnet goes to claude.ai, except "stop" while Opus is working
       if (choice !== "opus" && !(working && command === "stop")) return false;
-      if (command === "new chat") { turns = []; note = ""; say("Started a new chat."); return true; }
+      if (command === "new chat") { turns = []; note = ""; say("Started a new chat."); if (!working) say("[done]"); return true; }
       if (command === "stop") {
         stopped = true;
         pending.length = 0;
         if (scriptWaiter) scriptWaiter("Stopped by the user");
         say("Stopping.");
+        if (!working) say("[done]");
         return true;
       }
-      pending.push({ text, model: OPUS });
+      pending.push({ text, model: OPUS, chat, history });
       work();
       return true;
     },
