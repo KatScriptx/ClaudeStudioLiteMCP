@@ -165,8 +165,8 @@ function keep(text) {
 const agent = require("./openrouter")(buildServer, (text) => send("say", text), keep);
 
 app.post(`/message/${SECRET}`, (req, res) => {
-  const text = String(req.body.text).slice(0, 500);
-  if (!agent.take(text, req.body.model)) keep(text);
+  const text = String(req.body.text).slice(0, 4000);
+  if (!agent.take(text, req.body.model, req.body.chat, req.body.history)) keep(text);
   res.sendStatus(200);
 });
 
