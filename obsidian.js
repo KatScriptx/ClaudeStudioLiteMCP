@@ -102,6 +102,33 @@ module.exports = (server) => {
       }
     });
 
+  server.tool("upload_vault_image",
+    "Upload a PNG from the user's vault to Roblox unchanged and get its asset id, to use in the game instead of drawing new art. " +
+    "Give the full path as get_vault shows it, or just words from the file name to search for it first",
+    { picture: z.string().min(2).max(300) },
+    async ({ picture }) => {
+      const say = (text) => ({ content: [{ type: "text", text }] });
+      try {
+        const tree = await github(`git/trees/${encodeURIComponent(BRANCH)}?recursive=1`);
+        if (!tree) throw new Error("Repo or branch not found");
+        const pngs = inVault(tree).filter((t) => t.type === "blob" && /\.png$/i.test(t.path));
+        const file = pngs.find((t) => t.path === picture.trim());
+        if (!file) {
+          const words = picture.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && w !== "png");
+          const found = pngs.filter((t) => words.length && words.every((w) => t.path.toLowerCase().includes(w)));
+          if (!found.length) return say(`No PNG matches "${picture}". Try fewer words`);
+          const list = found.slice(0, 30).map((t) => t.path).join("\n");
+          return say(`Nothing uploaded yet. ${found.length} matching pictures, call again with one full path:\n${list}`);
+        }
+        const data = await github(`git/blobs/${file.sha}`);
+        if (!data) throw new Error("Couldn't read that picture");
+        const name = file.path.split("/").pop().replace(/\.png$/i, "").replace(/[^A-Za-z0-9_ ]+/g, " ").trim().slice(0, 50);
+        return await require("./art").uploadPng(name || "Vault picture", Buffer.from(data.content, "base64"));
+      } catch (e) {
+        return { content: [{ type: "text", text: "Failed: " + e.message }], isError: true };
+      }
+    });
+
   server.tool("read_note", "Read an Obsidian note", { path: z.string() }, safe(async ({ path }) => {
     const file = await github(`${url(notePath(path))}?ref=${encodeURIComponent(BRANCH)}`);
     return file ? read(file).slice(0, 30000) : "No note with that name";

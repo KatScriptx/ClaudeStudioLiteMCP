@@ -63,3 +63,9 @@ module.exports = (server) => {
   server.tool("check_art_upload", "Check an upload that was still processing", { operationId: z.string().max(100) },
     ({ operationId }) => guard(() => waitFor(operationId)));
 };
+
+// Used by upload_vault_image: same Roblox upload, for a PNG that already exists
+module.exports.uploadPng = (name, png) => guard(() => {
+  if (!KEY || !/^\d+$/.test(USER || "")) return fail("Set ROBLOX_API_KEY and ROBLOX_USER_ID in Render first");
+  return upload(name, png);
+});
