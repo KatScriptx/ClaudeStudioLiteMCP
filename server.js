@@ -203,5 +203,6 @@ app.post(`/result/${SECRET}`, (req, res) => {
   res.sendStatus(200);
 });
 
+require("./addon")(app, SECRET); // Add-ons converter
 app.get("/", (req, res) => res.send("OK"));
 app.listen(process.env.PORT || 3000, () => console.log("Running"));
