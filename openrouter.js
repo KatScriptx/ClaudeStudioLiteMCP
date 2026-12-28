@@ -6,6 +6,21 @@ const { InMemoryTransport } = require("@modelcontextprotocol/sdk/inMemory.js");
 const KEY = process.env.OPENROUTER_API_KEY;
 const OPUS = { name: "Opus", id: process.env.OPENROUTER_OPUS_MODEL || "anthropic/claude-opus-5.6" };
 const BASE = process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
+// Plugin button on Gemini: Google's own API with your GEMINI_API_KEY, no OpenRouter credit
+const GEMINI = { name: "Gemini", id: process.env.GEMINI_MODEL || "gemini-3.8-flash", google: true };
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+
+// Google rejects some schema fields and extra message fields
+function forGoogle(value) {
+  if (Array.isArray(value)) return value.map(forGoogle);
+  if (!value || typeof value !== "object") return value;
+  if (value.$ref) return { type: "string" };
+  const skip = ["$schema", "additionalProperties", "exclusiveMinimum", "exclusiveMaximum", "default", "pattern"];
+  return Object.fromEntries(Object.entries(value).filter(([k]) => !skip.includes(k)).map(([k, v]) => [k, forGoogle(v)]));
+}
+const plain = ({ role, content, tool_calls, tool_call_id }) =>
+  ({ role, content: content || "", ...(tool_calls && { tool_calls }), ...(tool_call_id && { tool_call_id }) });
+
 const HIDDEN = ["check_messages", "wait_for_message", "send_reply"]; // replies are sent automatically
 const SCRIPT_RESULT = /^Script (ran|error|cancelled)/;
 const MAX_STEPS = 12;
@@ -43,6 +58,27 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
       .filter((t) => !HIDDEN.includes(t.name))
       .map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
     return { client, server, tools };
+  }
+
+  async function askGemini(model, history, tools) {
+    if (!process.env.GEMINI_API_KEY) throw new Error("set GEMINI_API_KEY in Render");
+    const res = await fetch(`${GEMINI_URL}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.GEMINI_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "system", content: SYSTEM.replace("You are Claude", "You are Gemini") }, ...history.map(plain)],
+        tools: tools.filter((t) => t.function.name !== "ask_gemini")
+          .map((t) => ({ type: "function", function: { ...t.function, parameters: forGoogle(t.function.parameters) } })),
+      }),
+      signal: AbortSignal.timeout(180000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.choices) {
+      const error = (Array.isArray(data) ? data[0] : data)?.error;
+      throw new Error(res.status === 429 ? "Gemini's free limit is used up for now" : (error && error.message) || `HTTP ${res.status}`);
+    }
+    return data;
   }
 
   async function ask(model, messages, tools) {
@@ -113,12 +149,16 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
     try {
       say("[status]Thinking...");
       for (let step = 0; step < MAX_STEPS && !stopped; step++) {
-        const history = [...turns.flat(), ...turn].map((m) => {
+        const past = model.google
+          ? turns.flat().filter((m) => m.role !== "tool" && typeof m.content === "string" && m.content).map(({ role, content }) => ({ role, content }))
+          : turns.flat();
+        const history = [...past, ...turn].map((m) => {
           if (!writers.has(m) || writers.get(m) === model.id) return m;
           const { reasoning, reasoning_details, ...rest } = m;
           return rest;
         });
-        const data = await ask(model.id, [{ role: "system", content: [{ type: "text", text: SYSTEM, cache_control: CACHE }] }, ...history], tools);
+        const data = model.google ? await askGemini(model.id, history, tools)
+          : await ask(model.id, [{ role: "system", content: [{ type: "text", text: SYSTEM, cache_control: CACHE }] }, ...history], tools);
         cost += (data.usage && data.usage.cost) || 0;
         const details = (data.usage && data.usage.prompt_tokens_details) || {};
         cached += details.cached_tokens || 0;
@@ -137,7 +177,8 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
         if (images.length) turn.push({ role: "user", content: images });
         if (step === MAX_STEPS - 1) say("I hit my step limit. Say 'continue' if it isn't finished.");
       }
-      turns = [...turns, turn];
+      // Gemini's tool steps don't carry over to Opus, so keep only the words
+      turns = [...turns, model.google ? turn.filter((m) => m.role !== "tool" && typeof m.content === "string" && m.content).map(({ role, content }) => ({ role, content })) : turn];
       if (turns.length > 6) turns = turns.slice(-3); // trim in batches so the cache keeps matching
       if (chat) {
         chats.delete(chat);
@@ -160,7 +201,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
       } catch (e) {
         console.error("OpenRouter:", e.message);
         keepForClaudeApp(job.text); // MCP is the backup
-        say(`OpenRouter failed (${e.message}). Your message is saved for claude.ai.`);
+        say(`${job.model.google ? "Gemini" : "OpenRouter"} failed (${e.message}). Your message is saved for claude.ai.`);
       }
     }
     working = false;
@@ -170,7 +211,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
   return {
     // true = handled here, false = leave it for the MCP inbox
     take(text, choice, chat, history) {
-      if (!KEY) return false;
+      if (!KEY && !process.env.GEMINI_API_KEY && choice !== "gemini") return false;
       if (SCRIPT_RESULT.test(text)) {
         if (scriptWaiter) scriptWaiter(text);
         else if (!working) note = `(Since your last reply: ${text.slice(0, 300)})\n`;
@@ -178,7 +219,8 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
       }
       const command = text.trim().toLowerCase();
       // Sonnet goes to claude.ai, except "stop" while Opus is working
-      if (choice !== "opus" && !(working && command === "stop")) return false;
+      const picked = choice === "gemini" ? GEMINI : choice === "opus" && KEY ? OPUS : null;
+      if (!picked && !(working && command === "stop")) return false;
       if (command === "new chat") { turns = []; note = ""; say("Started a new chat."); if (!working) say("[done]"); return true; }
       if (command === "stop") {
         stopped = true;
@@ -188,7 +230,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
         if (!working) say("[done]");
         return true;
       }
-      pending.push({ text, model: OPUS, chat, history });
+      pending.push({ text, model: picked, chat, history });
       work();
       return true;
     },
