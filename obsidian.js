@@ -3,7 +3,11 @@ const { z } = require("zod");
 const REPO = process.env.OBSIDIAN_REPO; // like name/vault
 const TOKEN = process.env.OBSIDIAN_TOKEN;
 const BRANCH = process.env.OBSIDIAN_BRANCH || "main";
+// Optional: keep the vault in one folder of the repo, like "vault". The tools can't touch anything outside it
+const ROOT = (process.env.OBSIDIAN_FOLDER || "").replace(/^\/+|\/+$/g, "");
+const PREFIX = ROOT ? ROOT + "/" : "";
 
+const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 const reply = (text) => ({ content: [{ type: "text", text }] });
 
 async function github(path, options = {}) {
@@ -23,7 +27,9 @@ function notePath(path) {
   if (clean.split("/").some((p) => !p || p.startsWith("."))) throw new Error("That note path isn't allowed");
   return clean;
 }
-const url = (path) => "contents/" + path.split("/").map(encodeURIComponent).join("/");
+const url = (path) => "contents/" + (PREFIX + path).split("/").map(encodeURIComponent).join("/");
+// The repo's files that are inside the vault, with paths relative to it
+const inVault = (tree) => tree.tree.filter((t) => t.path.startsWith(PREFIX)).map((t) => ({ ...t, path: t.path.slice(PREFIX.length) }));
 const read = (file) => Buffer.from(file.content, "base64").toString("utf8");
 const safe = (fn) => async (args) => {
   try { return reply(await fn(args)); } catch (e) { return reply("Failed: " + e.message); }
@@ -33,9 +39,68 @@ module.exports = (server) => {
   server.tool("list_notes", "List the notes in the user's Obsidian vault", {}, safe(async () => {
     const tree = await github(`git/trees/${encodeURIComponent(BRANCH)}?recursive=1`);
     if (!tree) throw new Error("Repo or branch not found");
-    const notes = tree.tree.map((t) => t.path).filter((p) => p.endsWith(".md") && !p.startsWith("."));
+    const notes = inVault(tree).map((t) => t.path).filter((p) => p.endsWith(".md") && !p.startsWith("."));
     return notes.slice(0, 500).join("\n") || "No notes yet";
   }));
+
+  server.tool("get_vault",
+    "Get a style folder from the user's vault: its notes and pictures. Call with no folder to see the folders. " +
+    "Call before making models or UI in one of their styles",
+    { folder: z.string().optional(), limit: z.number().int().min(1).max(6).default(4).describe("Pictures per call"),
+      offset: z.number().int().min(0).default(0).describe("Skip this many pictures to see more") },
+    async ({ folder, limit = 4, offset = 0 }) => {
+      try {
+        const tree = await github(`git/trees/${encodeURIComponent(BRANCH)}?recursive=1`);
+        if (!tree) throw new Error("Repo or branch not found");
+        const files = inVault(tree).filter((t) => t.type === "blob" && !t.path.split("/").some((p) => p.startsWith(".")) &&
+          (t.path.endsWith(".md") || IMAGE.test(t.path)));
+        // Every folder, including ones that only hold other folders
+        const folders = [...new Set(files.flatMap((f) => {
+          const parts = f.path.split("/").slice(0, -1);
+          return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+        }))].sort();
+        const wanted = (folder || "").trim().replace(/^\/+|\/+$/g, "").toLowerCase();
+        // Match the full path first, then just the folder's own name
+        const match = wanted && (folders.find((f) => f.toLowerCase() === wanted)
+          || folders.find((f) => f.toLowerCase().split("/").pop() === wanted));
+        if (!match) {
+          const count = (f, test) => files.filter((t) => t.path.startsWith(f + "/") && test(t.path)).length;
+          // Only three levels deep, so a big vault still fits in one reply
+          const list = folders.filter((f) => f.split("/").length <= 3).map((f) => `${f} (${count(f, (p) => IMAGE.test(p))} pictures, ${count(f, (p) => p.endsWith(".md"))} notes)`);
+          return reply((wanted ? `No folder called "${folder}".\n` : "") + (list.join("\n") || "The vault has no folders yet"));
+        }
+        const inside = files.filter((t) => t.path.startsWith(match + "/"));
+        const blob = async (file) => {
+          const data = await github(`git/blobs/${file.sha}`);
+          if (!data) throw new Error("Couldn't read " + file.path);
+          return data.content.replace(/\s/g, "");
+        };
+        let text = `Folder: ${match}`;
+        if (offset === 0) {
+          for (const note of inside.filter((t) => t.path.endsWith(".md"))) {
+            if (text.length > 8000) { text += "\n\n(More notes: use read_note)"; break; }
+            text += `\n\n## ${note.path}\n` + Buffer.from(await blob(note), "base64").toString("utf8").slice(0, 3000);
+          }
+        }
+        const content = [{ type: "text", text }];
+        const pictures = inside.filter((t) => IMAGE.test(t.path));
+        for (const picture of pictures.slice(offset, offset + limit)) {
+          if (picture.size > 3 * 1024 * 1024) {
+            content.push({ type: "text", text: `${picture.path} skipped: over 3 MB` });
+            continue;
+          }
+          const ext = picture.path.split(".").pop().toLowerCase();
+          content.push({ type: "text", text: picture.path });
+          content.push({ type: "image", data: await blob(picture), mimeType: `image/${ext === "jpg" ? "jpeg" : ext}` });
+        }
+        if (offset + limit < pictures.length) {
+          content.push({ type: "text", text: `${pictures.length - offset - limit} more pictures: use offset ${offset + limit}` });
+        }
+        return { content };
+      } catch (e) {
+        return { content: [{ type: "text", text: "Failed: " + e.message }], isError: true };
+      }
+    });
 
   server.tool("read_note", "Read an Obsidian note", { path: z.string() }, safe(async ({ path }) => {
     const file = await github(`${url(notePath(path))}?ref=${encodeURIComponent(BRANCH)}`);
