@@ -89,8 +89,13 @@ function buildServer() {
       for (let i = 0; i < 45 && !inbox.length; i++) await new Promise((r) => setTimeout(r, 1000));
       return reply(inbox.splice(0).join("\n") || "No new messages.");
     });
-  server.tool("send_reply", "Show a message in the game chat box", { text: z.string() },
-    ({ text }) => send("say", text));
+  server.tool("send_reply", "Show a message in the game chat box. It also ends the game's Thinking animation",
+    { text: z.string(), more: z.boolean().optional().describe("true if you are still working after this message") },
+    async ({ text, more }) => {
+      const shown = await send("say", text);
+      if (!more) send("say", "[done]");
+      return shown;
+    });
   server.tool("run_script", "Send a Luau script to the game. The user must tap Run before it executes", { code: z.string().max(20000) },
     ({ code }) => send("run", code));
   server.tool("preview_blender",
@@ -170,7 +175,20 @@ app.use((req, res, next) => (req.path === "/api/translate-plugin" ? next() : exp
 require("./engine")(app);
 require("./bootstrap")(app); // CLAUDE LITE loader endpoint
 
+// Live status in the game panel while claude.ai works (Gemini sends its own)
+const STATUS = {
+  read_explorer: "Reading your game", read_properties: "Checking properties", search_scripts: "Searching scripts",
+  read_output: "Reading the Output", run_script: "Writing a script, tap Run when it shows", save_script: "Saving a script",
+  create_script: "Saving a script", get_references: "Looking at your pictures", get_vault: "Checking your style packs",
+  read_vault_file: "Reading a style pack", preview_blender: "Looking at the model", run_blender: "Modelling in Blender",
+};
+function showStatus(body) {
+  const name = body && body.method === "tools/call" && body.params && body.params.name;
+  if (name && Object.hasOwn(STATUS, name)) send("say", `[status]${STATUS[name]}...`);
+}
+
 app.post(`/mcp/${SECRET}`, async (req, res) => {
+  showStatus(req.body);
   const server = buildServer();
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on("close", () => { transport.close(); server.close(); });
