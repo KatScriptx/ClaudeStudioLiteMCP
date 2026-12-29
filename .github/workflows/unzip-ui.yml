@@ -1,0 +1,28 @@
+name: Unzip UI pack into vault
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/unzip-ui.yml]
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip and commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dest="vault/Studded/UI/ui-pack"
+          if [ -e "$dest" ]; then echo "$dest already exists"; exit 1; fi
+          gh release download packs --pattern ui.zip --dir "$RUNNER_TEMP"
+          mkdir -p "$dest"
+          unzip -q "$RUNNER_TEMP/ui.zip" -d "$dest" -x '__MACOSX/*'
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$dest"
+          git commit -m "Add UI pack to vault [skip render]"
+          git pull --rebase
+          git push
