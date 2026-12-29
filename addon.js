@@ -5,7 +5,9 @@ const jobs = new Map();
 const RULES = `You convert Roblox Studio plugins so they run inside a small host in RuStudio (a mobile Studio-like editor).
 Output ONE Luau script and nothing else. No markdown fences. If it truly cannot work, reply with: IMPOSSIBLE: <short reason>
 The host runs your script as a chunk that receives "plugin". There is no "script" global and there are no other files:
-inline every ModuleScript as a local function, and build any saved UI (rbxmx) with Instance.new.
+If the source is another language (Python, JavaScript, TypeScript), rewrite it in Luau with the same features
+and layout; for a standalone app, add a toolbar button that shows and hides its window.
+Inline every ModuleScript as a local function, and build any saved UI (rbxmx) with Instance.new.
 Supported on plugin: CreateToolbar(name):CreateButton(id, tooltip, icon, text) returning .Click and SetActive;
 CreateDockWidgetPluginGui(id, info) returns a plain Frame (300x340): use .Visible, never .Enabled, .Title or BindToClose;
 GetSetting, SetSetting; GetMouse() with Button1Down, Button1Up, Move, Hit, Target (taps on a touch screen);
@@ -23,7 +25,7 @@ async function get(url, as = "text") {
 
 // Only public GitHub links: one file, a folder, or a whole repo
 async function sources(link) {
-  const raw = link.match(/^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/.+\.(luau?|rbxmx)$/i);
+  const raw = link.match(/^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/.+\.(luau?|rbxmx|py|js|ts|tsx)$/i);
   if (raw) return { files: [[link.split("/").pop(), await get(link)]], note: "" };
   const m = link.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:\/(tree|blob)\/([^/?#]+)\/?([^?#]*))?\/?$/);
   if (!m) throw new Error("Paste a GitHub link to a plugin's repo, folder or file");
