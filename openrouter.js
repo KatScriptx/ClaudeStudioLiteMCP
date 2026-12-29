@@ -220,8 +220,8 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
         return working; // no paid call just because a script finished
       }
       const command = text.trim().toLowerCase();
-      // Sonnet goes to claude.ai, except "stop" while Opus is working
-      const picked = choice === "gemini" ? GEMINI : choice === "opus" && KEY ? OPUS : null;
+      // Sonnet and Opus both go to claude.ai (pick the model there). Only Gemini answers from this server
+      const picked = choice === "gemini" ? GEMINI : null;
       if (!picked && !(working && command === "stop")) return false;
       if (command === "new chat") { turns = []; note = ""; say("Started a new chat."); if (!working) say("[done]"); return true; }
       if (command === "stop") {
