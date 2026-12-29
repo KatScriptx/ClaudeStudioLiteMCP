@@ -77,7 +77,7 @@ async function runBlender({ name, code, upload }) {
 }
 
 function buildServer() {
-  const server = new McpServer({ name: "roblox-loader", version: "1.0.0" });
+  const server = new McpServer({ name: "roblox-loader", version: "1.0.0" }, { instructions: require("./rules").text });
   server.tool("list_files", "List model files the loader can see", {}, () => send("list"));
   server.tool("load_model", "Load a model file (name from list_files)", { name: z.string() },
     ({ name }) => send("load", name));
@@ -161,6 +161,7 @@ ${code}]${eq}]
   require("./team")(server);
   require("./wiki_images")(server);
   require("./wiki_pages")(server);
+  require("./rules")(server);
   return server;
 }
 
