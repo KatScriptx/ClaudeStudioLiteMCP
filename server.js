@@ -106,6 +106,7 @@ function buildServer() {
     "Run Blender Python (bpy) and insert the result into the game. The scene starts empty and bpy is already imported. " +
     "Just create meshes: export is automatic. 1 unit = 1 stud, Z is up. Colors and materials are not kept in the game. Returns pictures of the model.",
     { name: z.string(), code: z.string().max(20000), upload: z.boolean().optional().describe("Upload to Roblox as a Model, default true") }, runBlender);
+  require("./look").tool(server, send);
   require("./engine").tools(server);
   require("./penpot")(server);
   require("./art")(server);
@@ -180,7 +181,7 @@ const STATUS = {
   read_explorer: "Reading your game", read_properties: "Checking properties", search_scripts: "Searching scripts",
   read_output: "Reading the Output", run_script: "Writing a script, tap Run when it shows", save_script: "Saving a script",
   create_script: "Saving a script", get_references: "Looking at your pictures", get_vault: "Checking your style packs",
-  read_vault_file: "Reading a style pack", preview_blender: "Looking at the model", run_blender: "Modelling in Blender",
+  read_vault_file: "Reading a style pack", see_game: "Looking at your game", preview_blender: "Looking at the model", run_blender: "Modelling in Blender",
 };
 function showStatus(body) {
   const name = body && body.method === "tools/call" && body.params && body.params.name;
@@ -222,6 +223,7 @@ app.post(`/result/${SECRET}`, (req, res) => {
   res.sendStatus(200);
 });
 
+require("./look").routes(app, SECRET); // pictures for see_game
 require("./addon")(app, SECRET); // Add-ons converter
 app.get("/", (req, res) => res.send("OK"));
 app.listen(process.env.PORT || 3000, () => console.log("Running"));
