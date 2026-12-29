@@ -9,5 +9,11 @@ module.exports = (server) => {
   server.tool("read_rules_before_building",
     "Call this FIRST, before making or changing any model, UI or map. Returns the user's building rules",
     {}, () => ({ content: [{ type: "text", text }] }));
+  // Extra tools. If they fail to load, the rest of the server still works
+  try {
+    require("./tools")(server);
+  } catch (e) {
+    console.error("tools.js failed to load:", e.message);
+  }
 };
 module.exports.text = text;
