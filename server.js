@@ -282,8 +282,8 @@ async function ring(text) {
     send("say", "[done]");
   }
 }
-function deliver(text, model) {
-  if (!model || !doorbell.ready) return keep(text); // script results have no model
+function deliver(text, model, wake) {
+  if (!model || !doorbell.ready || !wake) return keep(text); // script results have no model
   if (Date.now() - lastListen >= LISTENING) return ring(text);
   const message = keep(text);
   setTimeout(() => {
@@ -294,18 +294,21 @@ function deliver(text, model) {
 
 app.post(`/message/${SECRET}`, (req, res) => {
   const { model, chat, history } = req.body;
+  const wake = req.body.wake !== false; // the "Wake up Claude" switch in the plugin
   const text = String(req.body.text).slice(0, 12000);
-  res.sendStatus(200);
+  const stop = model && text.trim().toLowerCase() === "stop";
+  // "saved" tells the plugin that nobody is listening, so it doesn't show Thinking
+  const saved = model && model !== "gemini" && !stop && !wake && Date.now() - lastListen >= LISTENING;
+  res.send(saved ? "saved" : "OK");
   if (!model && SCRIPT_RESULT.test(text)) {
     const script = slowScripts.find((s) => s.connection.open);
     if (script) return script.finish(text);
   }
-  const stop = model && text.trim().toLowerCase() === "stop";
   if (stop) for (const script of [...slowScripts]) script.finish(STOPPED);
   if (model && !stop) stopUntil = 0; // a new message: work again
   if (agent.take(text, model, chat, history)) return;
   if (stop) pressStop();
-  else deliver(text, model);
+  else deliver(text, model, wake);
 });
 
 app.post(`/result/${SECRET}`, (req, res) => {
