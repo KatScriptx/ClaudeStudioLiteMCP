@@ -11,13 +11,55 @@ const queue = [];
 const waiting = new Map();
 let nextId = 1;
 let lastSeen = 0;
-const inbox = []; // messages typed in the game
+const inbox = []; // messages typed in the game: { text }
+const readInbox = () => inbox.splice(0).map((m) => m.text).join("\n") || "No new messages.";
 let lastListen = 0; // when a Claude chat last waited for a message
 
 // Queue a command and wait for the Roblox script to answer
 const reply = (text) => ({ content: [{ type: "text", text }] });
 
+// Stop button: tool calls are refused until the user writes again, or shortly after Claude has been told
+const STOPPED = "The user pressed Stop in the plugin. Stop working now and don't call more tools, except one short send_reply. If they asked for something new after pressing Stop, try again in 15 seconds.";
+const STILL_OK = ["send_reply", "check_messages", "wait_for_message"];
+let stopUntil = 0;
+let told = false;
+const isStopped = () => Date.now() < stopUntil;
+function stopNotice() {
+  if (!told) { told = true; stopUntil = Date.now() + 15000; }
+  return reply(STOPPED);
+}
+function pressStop() {
+  stopUntil = Date.now() + 600000;
+  told = false;
+  for (const c of queue.filter((c) => c.command !== "say")) {
+    queue.splice(queue.indexOf(c), 1);
+    const done = waiting.get(c.id);
+    waiting.delete(c.id);
+    if (done) done(STOPPED);
+  }
+}
+
+// A script that takes over 15 seconds: the plugin sends its result later as a message, so keep the tool call open for it
+const slowScripts = [];
+const SCRIPT_RESULT = /^Script (ran|error|cancelled)/;
+async function runScript(code, connection) {
+  const first = await send("run", code);
+  if (!first.content[0].text.startsWith("The script is still running")) return first;
+  return new Promise((resolve) => {
+    const finish = (text) => {
+      clearTimeout(timer);
+      const i = slowScripts.indexOf(script);
+      if (i >= 0) slowScripts.splice(i, 1);
+      resolve(text ? reply(text) : first);
+    };
+    const script = { connection, finish };
+    const timer = setTimeout(() => finish(), 150000);
+    slowScripts.push(script);
+  });
+}
+
 function send(command, name) {
+  if (command !== "say" && isStopped()) return stopNotice();
   if (Date.now() - lastSeen > 10000) return reply("The loader script is not connected.");
   const id = nextId++;
   queue.push({ id, command, name });
@@ -71,6 +113,7 @@ async function runBlender({ name, code, upload }) {
   if (Date.now() - lastSeen > 10000) return reply("The loader script is not connected.");
   const result = await askBlender(code);
   if (result.error) return reply(result.error);
+  if (isStopped()) return stopNotice();
   const loaded = await send("obj", name.replace(/[\r\n]/g, " ") + "\n" + result.obj);
   let text = loaded.content[0].text;
   if (upload !== false) text += "\n" + await require("./meshupload").uploadModel(name, result.obj);
@@ -84,7 +127,7 @@ function buildServer(connection = { open: true }) {
     ({ name }) => send("load", name));
   server.tool("unload_all", "Remove everything the loader loaded", {}, () => send("unload"));
   server.tool("check_messages", "Read new messages the user typed in the game chat box", {},
-    () => reply(inbox.splice(0).join("\n") || "No new messages."));
+    () => reply(readInbox()));
   server.tool("wait_for_message", "Wait up to 3 minutes for a game chat message. It returns as soon as one arrives. To keep listening, call again", {},
     async () => {
       const end = Date.now() + 180000;
@@ -94,7 +137,7 @@ function buildServer(connection = { open: true }) {
       }
       if (!connection.open) { lastListen = 0; return reply("Disconnected"); } // leave the messages for the next listener
       lastListen = Date.now();
-      return reply(inbox.splice(0).join("\n") || "No new messages.");
+      return reply(readInbox());
     });
   server.tool("send_reply", "Show a message in the game chat box. It also ends the game's Thinking animation",
     { text: z.string(), more: z.boolean().optional().describe("true if you are still working after this message") },
@@ -104,7 +147,7 @@ function buildServer(connection = { open: true }) {
       return shown;
     });
   server.tool("run_script", "Run a Luau script in the game. It runs right away and returns the result, unless the user turned that off: then it says it is waiting, and they must tap Run", { code: z.string().max(20000) },
-    ({ code }) => send("run", code));
+    ({ code }) => runScript(code, connection));
   server.tool("preview_blender",
     "See what Blender Python (bpy) code looks like, as pictures, without adding it to the game. Same rules as run_blender. " +
     "Use this first and improve the model until it looks right, then call run_blender once.",
@@ -197,6 +240,8 @@ function showStatus(body) {
 }
 
 app.post(`/mcp/${SECRET}`, async (req, res) => {
+  const { method, params, id } = req.body || {};
+  if (isStopped() && method === "tools/call" && !STILL_OK.includes(params?.name)) return res.json({ jsonrpc: "2.0", id, result: stopNotice() });
   showStatus(req.body);
   const connection = { open: true };
   const server = buildServer(connection);
@@ -215,17 +260,18 @@ app.get(`/poll/${SECRET}`, (req, res) => {
 });
 
 function keep(text) {
-  inbox.push(text);
+  const message = { text };
+  inbox.push(message);
   if (inbox.length > 20) inbox.shift();
+  return message;
 }
 // Claude through OpenRouter answers first; the MCP inbox is the backup
 const agent = require("./openrouter")(buildServer, (text) => send("say", text), keep);
 
 // A chat that is already listening gets the message from the inbox. Otherwise ring the sleeping one
 const doorbell = require("./doorbell");
-async function deliver(text, model) {
-  const typed = model && text.trim().toLowerCase() !== "stop"; // script results have no model
-  if (!typed || !doorbell.ready || Date.now() - lastListen < 20000) return keep(text);
+const LISTENING = 20000; // a listening chat has this long to come back for the next message
+async function ring(text) {
   try {
     await doorbell.ring(text);
     send("say", "[status]Waking up Claude...");
@@ -236,11 +282,30 @@ async function deliver(text, model) {
     send("say", "[done]");
   }
 }
+function deliver(text, model) {
+  if (!model || !doorbell.ready) return keep(text); // script results have no model
+  if (Date.now() - lastListen >= LISTENING) return ring(text);
+  const message = keep(text);
+  setTimeout(() => {
+    const i = inbox.indexOf(message);
+    if (i >= 0) { inbox.splice(i, 1); ring(text); } // nobody came back for it
+  }, LISTENING);
+}
 
 app.post(`/message/${SECRET}`, (req, res) => {
+  const { model, chat, history } = req.body;
   const text = String(req.body.text).slice(0, 12000);
-  if (!agent.take(text, req.body.model, req.body.chat, req.body.history)) deliver(text, req.body.model);
   res.sendStatus(200);
+  if (!model && SCRIPT_RESULT.test(text)) {
+    const script = slowScripts.find((s) => s.connection.open);
+    if (script) return script.finish(text);
+  }
+  const stop = model && text.trim().toLowerCase() === "stop";
+  if (stop) for (const script of [...slowScripts]) script.finish(STOPPED);
+  if (model && !stop) stopUntil = 0; // a new message: work again
+  if (agent.take(text, model, chat, history)) return;
+  if (stop) pressStop();
+  else deliver(text, model);
 });
 
 app.post(`/result/${SECRET}`, (req, res) => {

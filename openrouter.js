@@ -34,6 +34,23 @@ Organize code like a developer: folders, RemoteEvents, ModuleScripts, server-sid
 For models, call preview_blender first, look at the pictures and improve them before run_blender.
 Make changes reversible and never delete the user's work without being asked. If you can't check something, say so.`;
 
+// The plugin remembers 1500 bytes of each message, so a long reply is sent as several
+function pieces(text) {
+  const parts = [];
+  let rest = text.trim();
+  while (Buffer.byteLength(rest) > 1400) {
+    let end = Math.min(rest.length, 1400);
+    while (Buffer.byteLength(rest.slice(0, end)) > 1400) end -= 50;
+    const head = rest.slice(0, end);
+    const cut = [head.lastIndexOf("\n"), head.lastIndexOf(". ") + 1, head.lastIndexOf(" ")].find((i) => i > end / 2);
+    if (cut) end = cut;
+    else if (/[\uD800-\uDBFF]/.test(rest[end - 1])) end -= 1; // don't split an emoji
+    parts.push(rest.slice(0, end).trim());
+    rest = rest.slice(end).trim();
+  }
+  return rest ? [...parts, rest] : parts;
+}
+
 module.exports = (buildServer, say, keepForClaudeApp) => {
   let turns = []; // past conversation, one array of messages per turn
   const pending = [];
@@ -168,7 +185,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
         writers.set(message, model.id);
         turn.push(message);
         const calls = message.tool_calls || [];
-        if (message.content) say(message.content.slice(0, 900));
+        if (message.content) for (const part of pieces(message.content)) say(part);
         if (!calls.length) break;
         const images = [];
         for (const call of calls) {
