@@ -175,6 +175,7 @@ const app = express();
 app.use((req, res, next) => (req.path === "/api/translate-plugin" ? next() : express.json()(req, res, next)));
 require("./engine")(app);
 require("./bootstrap")(app); // CLAUDE LITE loader endpoint
+require("./prompty")(app); // Prompty tab on the website
 
 // Live status in the game panel while claude.ai works (Gemini sends its own)
 const STATUS = {
