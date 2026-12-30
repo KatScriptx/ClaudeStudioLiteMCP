@@ -146,7 +146,7 @@ function buildServer(connection = { open: true }) {
       if (!more) send("say", "[done]");
       return shown;
     });
-  server.tool("run_script", "Run a Luau script in the game. It runs right away and returns the result, unless the user turned that off: then it says it is waiting, and they must tap Run", { code: z.string().max(20000) },
+  server.tool("run_script", "Run a Luau script in the game. It runs right away and returns the result, unless the user turned that off: then it says it is waiting, and they must tap Run", { code: z.string().max(60000) },
     ({ code }) => runScript(code, connection));
   server.tool("preview_blender",
     "See what Blender Python (bpy) code looks like, as pictures, without adding it to the game. Same rules as run_blender. " +
@@ -166,7 +166,7 @@ function buildServer(connection = { open: true }) {
     {
       name: z.string().regex(/^[\w ]+$/),
       className: z.enum(["Script", "LocalScript", "ModuleScript"]),
-      code: z.string().max(18000),
+      code: z.string().max(60000),
     },
     ({ name, className, code }) => {
       let eq = "=";
@@ -207,7 +207,7 @@ ${code}]${eq}]
     {
       className: z.enum(["Script", "LocalScript", "ModuleScript"]),
       name: z.string().regex(/^[\w ]+$/),
-      code: z.string().max(18000),
+      code: z.string().max(60000),
       path: z.string().regex(/^[^\r\n]*$/).default(""),
     },
     ({ className, name, code, path }) => send("save", `${className}\n${path}\n${name}\n${code}`));
@@ -222,7 +222,7 @@ ${code}]${eq}]
 }
 
 const app = express();
-app.use((req, res, next) => (req.path === "/api/translate-plugin" ? next() : express.json()(req, res, next)));
+app.use((req, res, next) => (req.path === "/api/translate-plugin" ? next() : express.json({ limit: "1mb" })(req, res, next)));
 require("./engine")(app);
 require("./bootstrap")(app); // CLAUDE LITE loader endpoint
 require("./prompty")(app, SECRET); // Prompty: the website tab and the plugin button
