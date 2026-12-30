@@ -96,7 +96,7 @@ function buildServer() {
       if (!more) send("say", "[done]");
       return shown;
     });
-  server.tool("run_script", "Send a Luau script to the game. The user must tap Run before it executes", { code: z.string().max(20000) },
+  server.tool("run_script", "Run a Luau script in the game. It runs right away and returns the result, unless the user turned that off: then it says it is waiting, and they must tap Run", { code: z.string().max(20000) },
     ({ code }) => send("run", code));
   server.tool("preview_blender",
     "See what Blender Python (bpy) code looks like, as pictures, without adding it to the game. Same rules as run_blender. " +
@@ -112,7 +112,7 @@ function buildServer() {
   require("./art")(server);
   require("./ipadblender")(server);
   server.tool("create_script",
-    "Create or update a saved script in Studio Lite. Code must be Lua 5.1. The user must tap Run.",
+    "Create or update a saved script in Studio Lite. Code must be Lua 5.1. Runs right away, unless it says it is waiting for the user to tap Run",
     {
       name: z.string().regex(/^[\w ]+$/),
       className: z.enum(["Script", "LocalScript", "ModuleScript"]),
@@ -153,7 +153,7 @@ ${code}]${eq}]
   server.tool("search_scripts", "Find text in all scripts",
     { query: z.string().min(1).max(200) }, ({ query }) => send("search", query));
   server.tool("save_script",
-    "Create or update a script (user taps Run to approve). path is the parent, like StarterGui/Menu, and must already exist",
+    "Create or update a script. It saves right away, unless it says it is waiting for the user to tap Run. path is the parent, like StarterGui/Menu, and must already exist",
     {
       className: z.enum(["Script", "LocalScript", "ModuleScript"]),
       name: z.string().regex(/^[\w ]+$/),
@@ -161,7 +161,7 @@ ${code}]${eq}]
       path: z.string().regex(/^[^\r\n]*$/).default(""),
     },
     ({ className, name, code, path }) => send("save", `${className}\n${path}\n${name}\n${code}`));
-  server.tool("undo_save", "Undo the last saved script", {}, () => send("undo"));
+  server.tool("undo_save", "Undo your last change (a saved script or a script you ran)", {}, () => send("undo"));
   require("./refs")(server);
   require("./obsidian")(server);
   require("./team")(server);
@@ -175,12 +175,12 @@ const app = express();
 app.use((req, res, next) => (req.path === "/api/translate-plugin" ? next() : express.json()(req, res, next)));
 require("./engine")(app);
 require("./bootstrap")(app); // CLAUDE LITE loader endpoint
-require("./prompty")(app); // Prompty tab on the website
+require("./prompty")(app, SECRET); // Prompty: the website tab and the plugin button
 
 // Live status in the game panel while claude.ai works (Gemini sends its own)
 const STATUS = {
   read_explorer: "Reading your game", read_properties: "Checking properties", search_scripts: "Searching scripts",
-  read_output: "Reading the Output", run_script: "Writing a script, tap Run when it shows", save_script: "Saving a script",
+  read_output: "Reading the Output", run_script: "Running a script", save_script: "Saving a script",
   create_script: "Saving a script", get_references: "Looking at your pictures", get_vault: "Checking your style packs",
   read_vault_file: "Reading a style pack", see_game: "Looking at your game", preview_blender: "Looking at the model", run_blender: "Modelling in Blender",
 };
@@ -212,7 +212,7 @@ function keep(text) {
 const agent = require("./openrouter")(buildServer, (text) => send("say", text), keep);
 
 app.post(`/message/${SECRET}`, (req, res) => {
-  const text = String(req.body.text).slice(0, 4000);
+  const text = String(req.body.text).slice(0, 12000);
   if (!agent.take(text, req.body.model, req.body.chat, req.body.history)) keep(text);
   res.sendStatus(200);
 });
