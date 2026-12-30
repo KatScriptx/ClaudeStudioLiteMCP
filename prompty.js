@@ -61,17 +61,23 @@ async function load() {
 }
 const notes = () => (shelf ||= load().catch((e) => { shelf = null; throw e; }));
 
-async function gemini(system, text, { schema, tokens }) {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
+// Low thinking keeps it quick. A model that doesn't know the setting answers 400, then it is left out
+let quick = true;
+async function gemini(system, text, { schema, tokens, wait = 90000 }) {
+  const started = Date.now();
+  const ask = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts: [{ text }] }],
-      generationConfig: { maxOutputTokens: tokens, ...(schema && { responseMimeType: "application/json", responseSchema: schema }) },
+      generationConfig: { maxOutputTokens: tokens, ...(quick && { thinkingConfig: { thinkingLevel: "low" } }), ...(schema && { responseMimeType: "application/json", responseSchema: schema }) },
     }),
-    signal: AbortSignal.timeout(90000),
+    signal: AbortSignal.timeout(wait),
   });
+  let res = await ask();
+  if (res.status === 400 && quick) { quick = false; res = await ask(); }
+  console.log(`Prompty: ${schema ? "pick" : "write"} took ${Math.round((Date.now() - started) / 100) / 10}s (${res.status})`);
   if (!res.ok) throw new Oops(res.status === 429 ? "Gemini's free limit is used up for now. Try again later." : `Gemini returned ${res.status}. Try again.`);
   const answer = (await res.json()).candidates?.[0];
   const out = (answer?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
@@ -103,14 +109,14 @@ async function pick(idea, target) {
     // 1. folder names only
     const first = await gemini("Pick the folders whose notes would help most with the user's idea. Pick 2 to 4, by exact name. Prefer specific folders. Set look to \"ui\" if the idea includes any screen, menu or button, \"model\" if it is about a 3D model, map or art, or else \"none\".",
       `FOLDERS:\n${folders.join("\n")}\n\nFOR: ${TARGETS[target]}\n\nIDEA:\n${idea}`,
-      { tokens: 4000, schema: { type: "OBJECT", properties: { folders: list("STRING"), look: { type: "STRING", enum: ["ui", "model", "none"] } }, required: ["folders", "look"] } });
+      { tokens: 4000, wait: 20000, schema: { type: "OBJECT", properties: { folders: list("STRING"), look: { type: "STRING", enum: ["ui", "model", "none"] } }, required: ["folders", "look"] } });
     look = first.look;
     const inside = all.filter((n) => first.folders.includes(n.folder));
     const options = [...new Set([...search(all, idea, 25), ...inside])].slice(0, 260);
     // 2. note titles from those folders
     const second = await gemini("Pick the 4 to 8 notes that would help most with writing a detailed prompt for the user's idea. Best first. Answer with their numbers.",
       `NOTES:\n${options.map((n, i) => `${i + 1}. [${n.folder}] ${n.title}${n.about ? " - " + n.about : ""}`).join("\n")}\n\nIDEA:\n${idea}`,
-      { tokens: 4000, schema: { type: "OBJECT", properties: { notes: list("INTEGER") }, required: ["notes"] } });
+      { tokens: 4000, wait: 20000, schema: { type: "OBJECT", properties: { notes: list("INTEGER") }, required: ["notes"] } });
     chosen = [...new Set(second.notes)].map((i) => options[i - 1]).filter(Boolean).slice(0, 8);
   } catch (e) {
     if (e instanceof Oops && /limit/.test(e.message)) throw e;
