@@ -77,7 +77,7 @@ async function runBlender({ name, code, upload }) {
   return withPictures(text, result.images);
 }
 
-function buildServer() {
+function buildServer(connection = { open: true }) {
   const server = new McpServer({ name: "roblox-loader", version: "1.0.0" }, { instructions: require("./rules").text });
   server.tool("list_files", "List model files the loader can see", {}, () => send("list"));
   server.tool("load_model", "Load a model file (name from list_files)", { name: z.string() },
@@ -85,12 +85,14 @@ function buildServer() {
   server.tool("unload_all", "Remove everything the loader loaded", {}, () => send("unload"));
   server.tool("check_messages", "Read new messages the user typed in the game chat box", {},
     () => reply(inbox.splice(0).join("\n") || "No new messages."));
-  server.tool("wait_for_message", "Wait up to 45 seconds for a game chat message. To keep listening, call again", {},
+  server.tool("wait_for_message", "Wait up to 3 minutes for a game chat message. It returns as soon as one arrives. To keep listening, call again", {},
     async () => {
-      for (let i = 0; i < 45 && !inbox.length; i++) {
+      const end = Date.now() + 180000;
+      while (Date.now() < end && !inbox.length && connection.open) {
         lastListen = Date.now();
-        await new Promise((r) => setTimeout(r, 1000));
+        await new Promise((r) => setTimeout(r, 500));
       }
+      if (!connection.open) { lastListen = 0; return reply("Disconnected"); } // leave the messages for the next listener
       lastListen = Date.now();
       return reply(inbox.splice(0).join("\n") || "No new messages.");
     });
@@ -196,9 +198,12 @@ function showStatus(body) {
 
 app.post(`/mcp/${SECRET}`, async (req, res) => {
   showStatus(req.body);
-  const server = buildServer();
+  const connection = { open: true };
+  const server = buildServer(connection);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-  res.on("close", () => { transport.close(); server.close(); });
+  // A small sign of life, so a long wait isn't cut off for being quiet
+  const alive = setInterval(() => { if (res.headersSent && !res.writableEnded) res.write(": waiting\n\n"); }, 15000);
+  res.on("close", () => { connection.open = false; clearInterval(alive); transport.close(); server.close(); });
   await server.connect(transport);
   await transport.handleRequest(req, res, req.body);
 });
