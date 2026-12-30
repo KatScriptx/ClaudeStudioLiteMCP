@@ -12,6 +12,7 @@ const waiting = new Map();
 let nextId = 1;
 let lastSeen = 0;
 const inbox = []; // messages typed in the game
+let lastListen = 0; // when a Claude chat last waited for a message
 
 // Queue a command and wait for the Roblox script to answer
 const reply = (text) => ({ content: [{ type: "text", text }] });
@@ -86,7 +87,11 @@ function buildServer() {
     () => reply(inbox.splice(0).join("\n") || "No new messages."));
   server.tool("wait_for_message", "Wait up to 45 seconds for a game chat message. To keep listening, call again", {},
     async () => {
-      for (let i = 0; i < 45 && !inbox.length; i++) await new Promise((r) => setTimeout(r, 1000));
+      for (let i = 0; i < 45 && !inbox.length; i++) {
+        lastListen = Date.now();
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      lastListen = Date.now();
       return reply(inbox.splice(0).join("\n") || "No new messages.");
     });
   server.tool("send_reply", "Show a message in the game chat box. It also ends the game's Thinking animation",
@@ -211,9 +216,25 @@ function keep(text) {
 // Claude through OpenRouter answers first; the MCP inbox is the backup
 const agent = require("./openrouter")(buildServer, (text) => send("say", text), keep);
 
+// A chat that is already listening gets the message from the inbox. Otherwise ring the sleeping one
+const doorbell = require("./doorbell");
+async function deliver(text, model) {
+  const typed = model && text.trim().toLowerCase() !== "stop"; // script results have no model
+  if (!typed || !doorbell.ready || Date.now() - lastListen < 20000) return keep(text);
+  try {
+    await doorbell.ring(text);
+    send("say", "[status]Waking up Claude...");
+  } catch (e) {
+    console.error("Doorbell:", e.message);
+    keep(text);
+    send("say", `Couldn't wake Claude up: ${e.message}. Your message is saved, so tell Claude "check messages".`);
+    send("say", "[done]");
+  }
+}
+
 app.post(`/message/${SECRET}`, (req, res) => {
   const text = String(req.body.text).slice(0, 12000);
-  if (!agent.take(text, req.body.model, req.body.chat, req.body.history)) keep(text);
+  if (!agent.take(text, req.body.model, req.body.chat, req.body.history)) deliver(text, req.body.model);
   res.sendStatus(200);
 });
 
