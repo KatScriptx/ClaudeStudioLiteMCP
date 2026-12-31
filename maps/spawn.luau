@@ -1,6 +1,5 @@
 -- A test copy of the lobby in a fuller stud style. Everything is in Workspace/SpawnTest, 500 studs to the side. The real map isn't touched
 local old = workspace:FindFirstChild("SpawnTest")
-if old then old:Destroy() end
 local root = Instance.new("Folder")
 root.Name = "SpawnTest"
 local O = CFrame.new(500, 0, 0)
@@ -125,7 +124,7 @@ local function cliff(f, length, low, high, trees)
 			-- a darker foot, and panels that stick out a little
 			if i == 1 then part(Vector3.new(w + 0.4, 4, 2), f * CFrame.new(u, 22, -d), C.slateX, true) end
 			for j = 1, i == 1 and 3 or 1 do
-				local pw, ph = even(4, 8), even(4, 6)
+				local pw, ph = math.min(even(4, 8), w - 2), even(4, 6)
 				local low1 = (i == 1 and 25 or y0 + 3) + ph / 2
 				local high1 = math.max(low1, top - 4 - ph / 2)
 				local py = i == 1 and low1 + (high1 - low1) * (j - rng:NextNumber(0.6, 1)) / 2.6 or rng:NextNumber(low1, high1)
@@ -133,7 +132,7 @@ local function cliff(f, length, low, high, trees)
 			end
 			-- stones and plants where the wall meets the ground
 			if i == 1 then
-				local a, b = u + rng:NextNumber(-w / 2 + 2, 0), u + rng:NextNumber(1, w / 2 - 2)
+				local a, b = u + rng:NextNumber(-w / 2 + 2, 0), u + rng:NextNumber(0, math.max(0.1, w / 2 - 2))
 				part(Vector3.new(4, 3, 3), f * CFrame.new(a, 21.4, -d + 2) * CFrame.Angles(0, rad(rng:NextInteger(-25, 25)), 0), C.slateL, true)
 				part(Vector3.new(2.4, 1.8, 2.4), f * CFrame.new(a + 2.6, 20.8, -d + 2.8) * CFrame.Angles(0, rad(30), 0), C.slateD, true)
 				if n % 2 == 0 then local p = (f * CFrame.new(b, 0, -d + 2)).Position plant(p.X, 20, p.Z, 1, pick({C.pink, C.orange, C.red})) end
@@ -451,6 +450,7 @@ for _, d in pens:GetDescendants() do
 	end
 end
 pens.Parent = root
+if old then old:Destroy() end
 root.Parent = workspace
 local n = 0
 for _, d in root:GetDescendants() do if d:IsA("BasePart") then n += 1 end end
