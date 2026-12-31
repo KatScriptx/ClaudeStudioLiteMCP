@@ -60,12 +60,13 @@ local function lampPost(x, z, turn)
 	lantern(cf * CFrame.new(4, 11.2, 0), true)
 end
 -- cf: where the vine starts, its front looks along +Z. Thin leaves, each tilted its own way
-local function vine(cf, length)
+local function vine(cf, length, k)
+	k = k or 1
 	local x = 0
 	for i = 0, length * 2 - 1 do
 		x = math.clamp(x + rng:NextNumber(-0.6, 0.6), -1.5, 1.5)
 		local side = i % 2 * 2 - 1
-		part(Vector3.new(1.5, 2.1, 0.5), cf * CFrame.new(x + side * 0.7, -i * 1.25 - 0.6, 0.35 + rng:NextNumber(0, 0.3)) * CFrame.Angles(rad(rng:NextInteger(-18, 6)), 0, rad(side * rng:NextInteger(22, 58))), pick({C.leaf, C.grass, C.grass, C.leafD}), true)
+		part(Vector3.new(1.5 * k, 2.1 * k, 0.5), cf * CFrame.new((x + side * 0.7) * k, (-i * 1.25 - 0.6) * k, 0.35 + rng:NextNumber(0, 0.3)) * CFrame.Angles(rad(rng:NextInteger(-18, 6)), 0, rad(side * rng:NextInteger(22, 58))), pick({C.leaf, C.grass, C.grass, C.leafD}), true)
 	end
 end
 -- A plant: leaves that open outward, with blossoms in the middle
@@ -147,7 +148,7 @@ local function cliff(f, length, low, high, trees)
 			end
 			top += 2
 			if i < layers then
-				if rng:NextNumber() < 0.45 then vine(f * CFrame.new(u + rng:NextNumber(-w / 3, w / 3), top - 1, -(d - 1)), rng:NextInteger(4, i == 1 and 8 or 5)) end
+				if rng:NextNumber() < 0.45 then vine(f * CFrame.new(u + rng:NextNumber(-w / 3, w / 3), top - 1, -(d - 1)), i == 1 and rng:NextInteger(3, 6) or 2) end
 				if rng:NextNumber() < 0.5 then part(Vector3.new(even(4, 6), 4, 4), f * CFrame.new(u + rng:NextNumber(-w / 4, w / 4), top + 2, -(d + 4)), pick({C.leaf, C.leafD, C.pink}), true) end
 				d += even(6, 8)
 			elseif trees and n % 2 == 0 then
@@ -259,8 +260,8 @@ do
 	for i = 0, N - 1 do
 		local spin = center * CFrame.Angles(math.pi * 2 * i / N, 0, 0)
 		for _, t in {-1, 1} do
-			part(Vector3.new(1.4, 2.2, 4.5), spin * CFrame.new(t * 3.4, R, 0), i % 2 == 0 and C.wood or C.woodL)
-			part(Vector3.new(1.9, 2.9, 1.3), spin * CFrame.Angles(math.pi / N, 0, 0) * CFrame.new(t * 3.4, R - 0.1, 0), C.woodD, true)
+			part(Vector3.new(1.4, 2.2, 4.5), spin * CFrame.new(t * 3.4, R, 0), i % 2 == 0 and C.woodL or C.path)
+			part(Vector3.new(1.9, 2.9, 1.3), spin * CFrame.Angles(math.pi / N, 0, 0) * CFrame.new(t * 3.4, R - 0.1, 0), C.wood, true)
 			part(Vector3.new(0.5, 0.8, 0.8), spin * CFrame.new(t * 4.3, R, 0), C.gold, true, true)
 			if i % 2 == 0 then
 				part(Vector3.new(1.1, R - 2, 1.5), spin * CFrame.new(t * 3.4, R / 2 + 0.4, 0), C.woodL)
@@ -272,7 +273,6 @@ do
 	end
 	for _, t in {-1, 1} do
 		part(Vector3.new(1.8, 5, 5), center * CFrame.new(t * 3.5, 0, 0), C.woodD) part(Vector3.new(1.8, 5, 5), center * CFrame.new(t * 3.6, 0, 0) * CFrame.Angles(rad(45), 0, 0), C.wood)
-		part(Vector3.new(1, 3, 3), center * CFrame.new(t * 4.8, 0, 0) * CFrame.Angles(rad(45), 0, 0), C.gold, true) part(Vector3.new(0.8, 1.5, 1.5), center * CFrame.new(t * 5.4, 0, 0) * CFrame.Angles(rad(45), 0, 0), C.woodL, true)
 	end
 	into = home
 	-- what holds it: a leaning frame on both sides, with feet and braces
@@ -284,6 +284,7 @@ do
 			box(px + t * 1.1, 28.4, z + q * 4.6, 0.5, 0.9, 0.9, C.gold, true, true)
 		end
 		box(px, 27.2, z, 1.4, 1.4, 12.5, C.woodD) box(px, 35, z, 2.6, 3.4, 3.4, C.woodD) box(px, 37.1, z, 3.2, 0.8, 4.2, C.woodL)
+		part(Vector3.new(0.8, 3, 3), CFrame.new(px + t * 1.6, 35, z) * CFrame.Angles(rad(45), 0, 0), C.gold, true) part(Vector3.new(0.7, 1.4, 1.4), CFrame.new(px + t * 2.1, 35, z) * CFrame.Angles(rad(45), 0, 0), C.woodL, true)
 	end
 	-- the wooden channel that brings water from the cliff
 	local cy = 49.6
@@ -374,8 +375,8 @@ local function stall(name, x, turn, a, b, goods, words)
 	local gui = Instance.new("SurfaceGui") gui.Face = Enum.NormalId.Back gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud gui.PixelsPerStud = 30 gui.LightInfluence = 1 gui.Parent = board
 	local label = Instance.new("TextLabel") label.Size = UDim2.fromScale(1, 1) label.BackgroundTransparency = 1 label.Font = Enum.Font.FredokaOne label.TextScaled = true label.Text = words label.TextColor3 = C.woodD label.Parent = gui
 	b3(0, 31.7, 4, 21, 1, 2.4, C.grass, nil, true)
-	for _, s in {-15.5, 15.5} do b3(s, 2.4, 9, 3.6, 2.4, 3.6, C.slateD) b3(s, 4.6, 9, 4.4, 2.4, 4.4, C.leaf, nil, true) b3(s, 6.6, 9, 2.6, 1.8, 2.6, pick({C.pink, C.orange}), CFrame.Angles(0, rad(45), 0), true) end
-	vine(cf * CFrame.new(-14.5, 19.2, 11.2), 3) vine(cf * CFrame.new(15, 19.2, 11.2), 2)
+	for _, s in {-15.5, 15.5} do b3(s, 2.4, 9, 3.6, 2.4, 3.6, C.slateD) b3(s, 3.8, 9, 4.4, 0.6, 4.4, C.slateL, nil, true) b3(s, 4.2, 9, 3, 0.4, 3, C.woodD, nil, true) local p = (cf * CFrame.new(s, 4, 9)).Position plant(p.X, p.Y, p.Z, 1, pick({C.pink, C.orange})) end
+	vine(cf * CFrame.new(-15.4, 18, 11.1), 2, 0.7) vine(cf * CFrame.new(15.4, 18, 11.1), 3, 0.7)
 end
 stall("SellStall", -90, 90, C.red, C.cream, {C.gold, C.orange, C.gold}, "SELL")
 stall("TrapShopStall", 90, -90, C.teal, C.cream, {C.iron, C.red, C.slateL}, "TRAPS")
@@ -418,7 +419,11 @@ for _ = 1, 26 do
 	local s = pick({-1, 1})
 	local x, z = s * rng:NextNumber(20, 68), pick({rng:NextNumber(-48, -26), rng:NextNumber(-4, 34)})
 	if rng:NextNumber() < 0.4 then
-		box(x, 21.4, z, 5, 3, 4.4, C.leafD, true) box(x + 0.4, 23.4, z, 3.6, 1.6, 3.2, C.leaf, true)
+		local cf = CFrame.new(x, 20, z) * CFrame.Angles(0, rad(rng:NextInteger(0, 90)), 0)
+		for _, t in {{0, 1.5, 0, 3.4, 3, 3.2, C.leaf}, {2, 1, 0.6, 2.6, 2, 2.4, C.leafD}, {-1.8, 1.1, -0.5, 2.6, 2.2, 2.6, C.grassD}, {0.3, 3.1, 0.2, 2.2, 1, 2, C.leafL}, {-0.6, 1, 1.9, 2.2, 2, 1.8, C.leafL}} do
+			part(Vector3.new(t[4], t[5], t[6]), cf * CFrame.new(t[1], t[2], t[3]) * CFrame.Angles(0, rad(rng:NextInteger(-20, 20)), rad(rng:NextInteger(-8, 8))), t[7], true)
+		end
+		for q = 0, 2 do part(Vector3.new(0.8, 0.8, 0.8), cf * CFrame.new(q * 1.4 - 1.5, 2.8 - q % 2, 1.4 - q * 0.5) * CFrame.Angles(0, rad(45), rad(30)), pick({C.pinkL, C.orange, C.cream}), true, true) end
 	else
 		for i = 0, 2 do
 			local px, pz = x + i * 1.9, z + i % 2 * 1.8
@@ -430,7 +435,7 @@ for _ = 1, 26 do
 end
 
 for _, p in {{-20, -30}, {20, -30}, {-21, 0}, {22, 2}, {-22, 30}, {-46, 12}, {48, 8}, {-70, 8}, {-40, -40}, {42, -42}} do plant(p[1], 20, p[2], 1.1, pick({C.pink, C.orange, C.red})) end
-for _ = 1, 45 do
+for _ = 1, 24 do
 	local x, z = pick({-1, 1}) * rng:NextNumber(14, 66), rng:NextNumber(-50, 34)
 	for i = -1, 1 do part(Vector3.new(0.5, 1.8, 0.5), CFrame.new(x + i * 0.6, 20.8, z) * CFrame.Angles(0, 0, rad(-i * 22)), i == 0 and C.grassL or C.grassD, true, true) end
 end
