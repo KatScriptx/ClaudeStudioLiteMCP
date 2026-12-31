@@ -229,7 +229,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
 
   return {
     // true = handled here, false = leave it for the MCP inbox
-    take(text, choice, chat, history) {
+    take(text, choice, chat, history, modelId) {
       if (!KEY && !process.env.GEMINI_API_KEY && choice !== "gemini") return false;
       if (SCRIPT_RESULT.test(text)) {
         if (scriptWaiter) scriptWaiter(text);
@@ -238,7 +238,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
       }
       const command = text.trim().toLowerCase();
       // Sonnet and Opus both go to claude.ai (pick the model there). Only Gemini answers from this server
-      const picked = choice === "gemini" ? GEMINI : null;
+      const picked = choice === "gemini" ? { ...GEMINI, ...(/^gemini-[\w.-]{1,50}$/.test(modelId || "") && { id: modelId }) } : null;
       if (!picked && !(working && command === "stop")) return false;
       if (command === "new chat") { turns = []; note = ""; say("Started a new chat."); if (!working) say("[done]"); return true; }
       if (command === "stop") {

@@ -125,7 +125,7 @@ async function runBlender({ name, code, upload }) {
 
 function buildServer(connection = { open: true, who: "Gemini" }) {
   const server = new McpServer({ name: "roblox-loader", version: "1.0.0" }, { instructions: require("./rules").text });
-  chatApp.follow(server, () => connection.who);
+  chatApp.follow(server, connection);
   server.tool("list_files", "List model files the loader can see", {}, () => send("list"));
   server.tool("load_model", "Load a model file (name from list_files)", { name: z.string() },
     ({ name }) => send("load", name));
@@ -247,7 +247,9 @@ app.post(`/mcp/${SECRET}`, async (req, res) => {
   const { method, params, id } = req.body || {};
   if (isStopped() && method === "tools/call" && !STILL_OK.includes(params?.name)) return res.json({ jsonrpc: "2.0", id, result: stopNotice() });
   showStatus(req.body);
-  const connection = { open: true, who: /codex|openai|chatgpt/i.test(req.get("user-agent") || "") ? "ChatGPT" : "Claude" };
+  // The bridge in the Codespace adds ?who=Codex&chat=..., so its steps land in the right chat
+  const chat = /^[\w-]{1,60}$/.test(String(req.query.chat || "")) ? String(req.query.chat) : undefined;
+  const connection = { open: true, chat, who: req.query.who === "Codex" || /codex|openai|chatgpt/i.test(req.get("user-agent") || "") ? "Codex" : "Claude" };
   const server = buildServer(connection);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   // A small sign of life, so a long wait isn't cut off for being quiet
@@ -298,16 +300,16 @@ function deliver(text, model, wake) {
 
 // A message from the plugin or from the chat app (from: which of its chats). Gives back "saved" when nobody will read it yet
 function takeMessage(body, from) {
-  const { model, chat, history } = body;
+  const { model, modelId, chat, history } = body;
   const wake = body.wake !== false; // the "Wake up Claude" switch in the plugin
   const text = String(body.text).slice(0, 12000);
   const stop = model && text.trim().toLowerCase() === "stop";
   // "saved" tells the plugin that nobody is listening, so it doesn't show Thinking
   const saved = model && model !== "gemini" && !stop && !wake && Date.now() - lastListen >= LISTENING;
-  setImmediate(() => handle({ text, model, chat, history, wake, stop, from }));
+  setImmediate(() => handle({ text, model, modelId, chat, history, wake, stop, from }));
   return saved ? "saved" : "OK";
 }
-function handle({ text, model, chat, history, wake, stop, from }) {
+function handle({ text, model, modelId, chat, history, wake, stop, from }) {
   if (!model && SCRIPT_RESULT.test(text)) {
     const script = slowScripts.find((s) => s.connection.open);
     if (script) return script.finish(text);
@@ -317,12 +319,13 @@ function handle({ text, model, chat, history, wake, stop, from }) {
     stopUntil = 0; // a new message: work again
     chatApp.asked(text, from ? from.where : "plugin", from && from.key);
   }
-  if (agent.take(text, model, chat, history)) return;
+  if (agent.take(text, model, chat, history, modelId)) return;
   if (stop) { pressStop(); chatApp.emit("done"); }
   else deliver(text, model, wake);
 }
 app.post(`/message/${SECRET}`, (req, res) => res.send(takeMessage(req.body)));
-chatApp.routes(app, takeMessage, playing);
+const codex = require("./codex")(app, SECRET, chatApp, () => { stopUntil = 0; });
+chatApp.routes(app, takeMessage, playing, codex);
 
 app.post(`/result/${SECRET}`, (req, res) => {
   const { id, text } = req.body;

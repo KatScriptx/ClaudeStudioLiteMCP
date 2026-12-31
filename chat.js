@@ -36,17 +36,17 @@ const SHOW = ["see_game", "preview_blender", "run_blender", "preview_art"];
 const BAD = /^(Script error|Error|Timed out|The loader script is not connected|The user pressed Stop|Blender error|Tool failed)/;
 
 // Wraps every tool of a server, so its calls show up as steps
-function follow(server, who) {
+function follow(server, connection) {
   const add = server.tool.bind(server);
   server.tool = (...parts) => {
     const run = parts.pop();
     const name = parts[0];
-    if (QUIET.includes(name)) return add(...parts, run);
+    if (QUIET.includes(name)) return connection.chat ? undefined : add(...parts, run); // the bridge sends what Codex says by itself
     return add(...parts, async (args, ...rest) => {
       const a = args || {};
       const label = (LABELS[name] || (() => { const words = name.replace(/_/g, " "); return words[0].toUpperCase() + words.slice(1); }))(a);
       const code = typeof a.code === "string" ? a.code.slice(0, 6000) : undefined;
-      const step = emit("step", { who: who(), label, code });
+      const step = emit("step", { who: connection.who, label, code, ...(connection.chat && { chat: connection.chat }) });
       const at = step.chat;
       try {
         const result = await run(args, ...rest);
@@ -83,13 +83,41 @@ function asked(text, where, key) {
   emit("me", { text: text.split("\n\n[Selected in the game.")[0], key });
 }
 
-function routes(app, take, playing) {
+// The Gemini models this key can use, newest first
+let gemini = { at: 0, list: [] };
+async function geminiModels() {
+  const key = process.env.GEMINI_API_KEY;
+  const usual = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  if (key && Date.now() - gemini.at > 3600000) {
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", { headers: { "x-goog-api-key": key }, signal: AbortSignal.timeout(10000) });
+      const list = ((await res.json()).models || [])
+        .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent") && /^models\/gemini-\d/.test(m.name))
+        .map((m) => ({ id: m.name.slice(7), name: String(m.displayName || m.name.slice(7)).slice(0, 40) }))
+        .filter((m) => !/image|tts|audio|live|embed|robotics|computer|-\d{3}$|\d{2}-\d{2,4}$|customtools/i.test(m.id));
+      const version = (m) => parseFloat(m.id.slice(7)) || 0;
+      if (list.length) gemini = { at: Date.now(), list: list.sort((a, b) => version(b) - version(a) || a.id.localeCompare(b.id)).slice(0, 10) };
+    } catch (e) { console.error("Gemini models:", e.message); }
+  }
+  const list = gemini.list.some((m) => m.id === usual) ? gemini.list : [{ id: usual, name: usual }, ...gemini.list];
+  return { list, usual };
+}
+
+function routes(app, take, playing, codex) {
   const guard = app.passwordGuard;
+  app.get("/api/chat/models", guard(async (req, res) => {
+    const { list, usual } = await geminiModels();
+    res.json({ gemini: list, geminiUsual: usual, codex: codex.models(), codexState: codex.state() });
+  }));
+  app.post("/api/chat/wake", guard(async (req, res) => {
+    const problem = codex.state() === "ready" ? undefined : await codex.wake();
+    res.json({ state: codex.state(), problem });
+  }));
   app.get("/api/chat", guard(async (req, res) => {
     const after = req.query.boot === boot ? Number(req.query.after) || 0 : 0;
     const fresh = () => events.filter((e) => e.id > after);
     lastLook = Date.now();
-    if (!fresh().length && req.query.boot === boot) {
+    if (!fresh().length && req.query.boot === boot && !req.query.now) { // now: the app was just opened
       await new Promise((resolve) => {
         const done = () => { clearTimeout(timer); waiters.delete(done); resolve(); };
         const timer = setTimeout(done, 25000);
@@ -98,13 +126,17 @@ function routes(app, take, playing) {
       });
       lastLook = Date.now();
     }
-    if (!res.writableEnded && !res.destroyed) res.json({ boot, last: nextId - 1, game: playing(), events: fresh() });
+    if (!res.writableEnded && !res.destroyed) res.json({ boot, last: nextId - 1, game: playing(), codex: codex.state(), events: fresh() });
   }));
   app.post("/api/chat", guard(async (req, res) => {
-    const { text, model, chat: where, key, history } = req.body || {};
+    const { text, model, modelId, effort, chat: where, key, history } = req.body || {};
     if (typeof text !== "string" || !text.trim() || text.length > 12000) return res.status(400).json({ error: "Type a message first (up to 12000 characters)" });
     if (!/^[\w-]{1,60}$/.test(String(where || ""))) return res.status(400).json({ error: "Reload the app and try again" });
-    take({ text, model: model === "gemini" ? "gemini" : "opus", chat: where, history }, { where, key: String(key || "").slice(0, 60) });
+    const own = String(key || "").slice(0, 60);
+    if (model === "codex") {
+      if (text.trim().toLowerCase() === "stop") codex.stop(where);
+      else codex.message({ text, chat: where, key: own, model: modelId, effort, history }).catch((e) => console.error("Codex:", e.message));
+    } else take({ text, model: model === "gemini" ? "gemini" : "opus", modelId, chat: where, history }, { where, key: own });
     res.json({ ok: true });
   }));
   app.get("/api/chat/picture/:id", guard(async (req, res) => {
