@@ -60,9 +60,9 @@ async function runScript(code, connection) {
 }
 
 const playing = () => Date.now() - lastSeen <= 10000; // is the plugin there?
-function send(command, name, who = "Claude") {
+function send(command, name, who = "Claude", always = false) {
   if (command === "say") chatApp.said(name, who);
-  else if (isStopped()) return stopNotice();
+  else if (isStopped() && !always) return stopNotice();
   if (!playing()) return reply(command === "say" && chatApp.reaches() ? "Sent to the chat app, don't send it again. RuStudio isn't open, so it isn't in the plugin" : "The loader script is not connected.");
   const id = nextId++;
   queue.push({ id, command, name });
@@ -336,8 +336,10 @@ const team = require("./teamwork")(chatApp, (ai, text, t) => {
   else if (ai === "gemini") agent.take("stop", "gemini");
   else pressStop();
 });
-chatApp.listen(team.heard);
-chatApp.routes(app, takeMessage, playing, codex, team);
+chatApp.listen(team.heard, team.refuse);
+// The Undo button works after Stop too
+const undo = (from, to) => require("./undo")(async (code) => (await send("run", code, "You", true)).content[0].text, from, to);
+chatApp.routes(app, takeMessage, playing, codex, team, undo);
 
 app.post(`/result/${SECRET}`, (req, res) => {
   const { id, text } = req.body;

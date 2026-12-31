@@ -8,6 +8,7 @@
     "fast-xml-parser": "^4.5.0",
     "luaparse": "^0.3.1",
     "express": "^4.21.0",
+    "web-push": "^3.6.7",
     "zod": "^3.25.0"
   }
 }

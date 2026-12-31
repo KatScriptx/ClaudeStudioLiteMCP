@@ -1,6 +1,7 @@
 // The chat app (chat.html on the website): everything that happens is kept as events, and the app asks for the new ones.
 // It uses the Prompty password. Events live in memory only; the app keeps its own copy.
 const crypto = require("crypto");
+const push = require("./push");
 
 const boot = crypto.randomUUID().slice(0, 8); // tells the app that the server restarted and the numbers begin again
 const events = [];
@@ -10,14 +11,41 @@ let nextId = 1;
 let chat = "other"; // the app's chat that is being worked on. "plugin" when the message came from the plugin
 let lastLook = 0;
 
+let refuse = null; // team mode: the checker may only look
 let listener = null; // team mode hears everything, and may hold back a "done"
 function emit(kind, data = {}) {
   const event = { id: nextId++, kind, chat, at: Date.now(), ...data };
+  const job = jobs.get(event.chat);
+  if (job) { job.at = event.at; if (kind === "ai") job.words = event.text; }
   if (listener && listener(event)) return event;
+  if (kind === "done" && job) {
+    jobs.delete(event.chat);
+    // For the Undo button: when this job changed things. Clocks can differ a little
+    if (job.to) event.undo = { from: Math.floor(job.from / 1000) - 4, to: Math.ceil(job.to / 1000) + 4, blender: job.blender };
+    if (event.who) notify(event, job.words, job.name);
+  }
   events.push(event);
   if (events.length > 600) events.shift();
   for (const wake of [...waiters]) wake();
   return event;
+}
+// What each chat is working on now: { from, to } is when it changed the game
+const jobs = new Map();
+const changed = (where) => Boolean(jobs.get(where) && (jobs.get(where).to || jobs.get(where).blender));
+function track(where, name, from, text) {
+  const job = jobs.get(where);
+  if (!job) return;
+  if (name === "run_blender" && !BAD.test(text)) job.blender = true;
+  if (!["run_script", "save_script", "create_script"].includes(name) || !/^(Script ran|Script error: (?!INFO))/.test(text)) return;
+  job.from = job.from || from;
+  job.to = Date.now();
+}
+// Tells the user's devices, unless the app is open and already showed it
+function notify(event, words, name) {
+  setTimeout(() => {
+    if (waiters.size || lastLook > event.at) return;
+    push.send({ title: `${name || event.who} is done`, body: String(words || "Open the app to see it.").replace(/\s+/g, " ").slice(0, 140), chat: event.chat }).catch(() => {});
+  }, 2500).unref();
 }
 // Will the app show it? Replies are kept, so it also counts when the app is in the background
 const reaches = () => !["other", "plugin"].includes(chat) || waiters.size > 0 || Date.now() - lastLook < 600000;
@@ -50,11 +78,14 @@ function follow(server, connection) {
       const code = typeof a.code === "string" ? a.code.slice(0, 6000) : undefined;
       const step = emit("step", { who: connection.who, label, code, ...(connection.chat && { chat: connection.chat }) });
       const at = step.chat;
+      const no = refuse && refuse(at, connection.who, name);
+      if (no) { emit("end", { chat: at, who: connection.who, step: step.id, bad: true, note: "Not allowed while checking" }); return { content: [{ type: "text", text: no }] }; }
       try {
         const result = await run(args, ...rest);
         const content = (result && result.content) || [];
         const text = (content.find((c) => c.type === "text") || {}).text || "";
         const bad = Boolean(result && result.isError) || (BAD.test(text) && !text.startsWith("Script error: INFO"));
+        track(at, name, step.at, text);
         emit("end", { chat: at, who: connection.who, step: step.id, bad, note: bad ? text.slice(0, 300) : undefined });
         if (SHOW.includes(name)) {
           for (const image of content.filter((c) => c.type === "image").slice(0, 2)) {
@@ -80,9 +111,10 @@ function said(text, who) {
   else emit("ai", { text, who });
 }
 // A message from the user. key: the app's own number for it, so it isn't shown twice
-function asked(text, where, key) {
+function asked(text, where, key, name) {
   chat = where;
-  emit("me", { text: text.split("\n\n[Selected in the game.")[0], key });
+  if (!["plugin", "other"].includes(where)) jobs.set(where, { words: "", name, at: Date.now() });
+  emit("me", { text: text.split(/\n\n\[(?:Selected in the game\.|The user pressed Undo)/)[0], key });
 }
 
 // The Gemini models this key can use, newest first
@@ -105,11 +137,27 @@ async function geminiModels() {
   return { list, usual };
 }
 
-function routes(app, take, playing, codex, team) {
+function routes(app, take, playing, codex, team, undo) {
   const guard = app.passwordGuard;
+  app.post("/api/chat/push", guard(async (req, res) => {
+    const { sub, off } = req.body || {};
+    if (off) { push.remove(String(off)); return res.json({ ok: true }); }
+    if (!push.add(sub || {})) return res.status(400).json({ error: "This device can't get notifications" });
+    const sent = await push.send({ title: "Notifications are on", body: "I'll tell you when a job is done and the app is closed.", chat: "" }, sub.endpoint);
+    if (!sent) return res.status(502).json({ error: "The test notification didn't go out. Try again later" });
+    res.json({ ok: true });
+  }));
+  let undoing = false;
+  app.post("/api/chat/undo", guard(async (req, res) => {
+    const { from, to } = req.body || {};
+    if (![from, to].every(Number.isSafeInteger) || from < 1e9 || to < from || to - from > 86400) return res.status(400).json({ error: "This job can't be undone" });
+    if (undoing || [...jobs.values()].some((j) => Date.now() - j.at < 600000)) return res.status(409).json({ error: "Wait until the job that is running now is done" });
+    undoing = true;
+    try { res.json(await undo(from, to)); } finally { undoing = false; }
+  }));
   app.get("/api/chat/models", guard(async (req, res) => {
     const { list, usual } = await geminiModels();
-    res.json({ gemini: list, geminiUsual: usual, codex: codex.models(), codexState: codex.state() });
+    res.json({ gemini: list, geminiUsual: usual, codex: codex.models(), codexState: codex.state(), pushKey: push.publicKey });
   }));
   app.post("/api/chat/wake", guard(async (req, res) => {
     const problem = codex.state() === "ready" ? undefined : await codex.wake();
@@ -131,7 +179,9 @@ function routes(app, take, playing, codex, team) {
     if (!res.writableEnded && !res.destroyed) res.json({ boot, last: nextId - 1, game: playing(), codex: codex.state(), events: fresh() });
   }));
   app.post("/api/chat", guard(async (req, res) => {
-    const { text, model, modelId, effort, chat: where, key, history } = req.body || {};
+    const { text: typed, undone, sub, model, modelId, effort, chat: where, key, history } = req.body || {};
+    const text = undone === true && typeof typed === "string" ? `${typed}\n\n[The user pressed Undo on your last job, so those scripts and changes are gone from the game.]` : typed;
+    if (sub) push.add(sub);
     if (typeof text !== "string" || !text.trim() || text.length > 12000) return res.status(400).json({ error: "Type a message first (up to 12000 characters)" });
     if (!/^[\w-]{1,60}$/.test(String(where || ""))) return res.status(400).json({ error: "Reload the app and try again" });
     const own = String(key || "").slice(0, 60);
@@ -151,4 +201,4 @@ function routes(app, take, playing, codex, team) {
   }));
 }
 
-module.exports = { listen: (heard) => { listener = heard; }, emit, follow, said, asked, reaches, routes };
+module.exports = { listen: (heard, no) => { listener = heard; refuse = no; }, changed, emit, follow, said, asked, reaches, routes };
