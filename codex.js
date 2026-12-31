@@ -11,7 +11,7 @@ let models = FALLBACK;
 let seen = 0; // when the bridge last asked for work
 let woken = 0; // when we last asked GitHub to wake it
 let running = null; // { job, cancel }
-let nextId = 1;
+let nextId = Date.now(); // never a number from before a restart
 const jobs = [];
 const waiters = new Set();
 const poke = () => { for (const go of [...waiters]) go(); };

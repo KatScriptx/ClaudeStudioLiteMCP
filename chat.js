@@ -1,32 +1,39 @@
 // The chat app (chat.html on the website): everything that happens is kept as events, and the app asks for the new ones.
-// It uses the Prompty password. Events live in memory only; the app keeps its own copy.
+// It uses the Prompty password. saved.js keeps the chats, so they survive a restart and show up on every device.
 const crypto = require("crypto");
 const express = require("express");
 const push = require("./push");
+const saved = require("./saved");
 
-const boot = crypto.randomUUID().slice(0, 8); // tells the app that the server restarted and the numbers begin again
+let boot = crypto.randomUUID().slice(0, 8); // stays the same when the chats are saved. Otherwise it tells the app that the server restarted and the numbers begin again
 const events = [];
+let forgotten = 0; // events up to this number are only in the saved chats
 const pictures = new Map();
 const waiters = new Set();
-let nextId = 1;
+let lastId = 0;
+const newId = () => (lastId = Math.max(lastId + 1, Date.now())); // keeps going up after a restart
+const gone = new Set(); // chats that were deleted
+const towards = new Map(); // chat -> who the message is for
 let chat = "other"; // the app's chat that is being worked on. "plugin" when the message came from the plugin
 let lastLook = 0;
 
 let refuse = null; // team mode: the checker may only look
 let listener = null; // team mode hears everything, and may hold back a "done"
 function emit(kind, data = {}) {
-  const event = { id: nextId++, kind, chat, at: Date.now(), ...data };
+  const event = { id: newId(), kind, chat, at: Date.now(), ...data };
   const job = jobs.get(event.chat);
   if (job) { job.at = event.at; if (kind === "ai") job.words = event.text; }
   if (listener && listener(event)) return event;
+  if (gone.has(event.chat) && kind !== "gone") return event; // a late answer in a chat that was deleted
   if (kind === "done" && job) {
     jobs.delete(event.chat);
     // For the Undo button: when this job changed things. Clocks can differ a little
     if (job.to) event.undo = { from: Math.floor(job.from / 1000) - 4, to: Math.ceil(job.to / 1000) + 4, blender: job.blender };
     if (event.who) notify(event, job.words, job.name);
   }
+  saved.add(event);
   events.push(event);
-  if (events.length > 600) events.shift();
+  if (events.length > 600) forgotten = events.shift().id;
   for (const wake of [...waiters]) wake();
   return event;
 }
@@ -40,6 +47,7 @@ function track(where, name, from, text) {
   if (!["run_script", "save_script", "create_script"].includes(name) || !/^(Script ran|Script error: (?!INFO))/.test(text)) return;
   job.from = job.from || from;
   job.to = Date.now();
+  return true;
 }
 // Tells the user's devices, unless the app is open and already showed it
 function notify(event, words, name) {
@@ -57,7 +65,7 @@ const LABELS = {
   read_explorer: (a) => `Reading ${last(a.path) || "your game"}`, read_properties: (a) => `Checking ${last(a.path) || "an object"}`,
   search_scripts: (a) => `Searching for "${String(a.query || "").slice(0, 40)}"`, read_output: () => "Reading the Output",
   run_script: () => "Running a script", save_script: (a) => `Writing ${a.name}`, create_script: (a) => `Writing ${a.name}`,
-  undo_save: () => "Undoing the last change", see_game: () => "Taking a picture", get_references: () => "Looking at your pictures",
+  check_health: () => "Checking what works", undo_save: () => "Undoing the last change", see_game: () => "Taking a picture", get_references: () => "Looking at your pictures",
   get_vault: (a) => (a.folder ? `Looking at ${last(a.folder)}` : "Checking your style packs"), read_vault_file: (a) => `Reading ${last(a.path) || "a style pack"}`,
   read_rules_before_building: () => "Reading your rules", preview_blender: () => "Previewing the model", run_blender: (a) => `Making ${a.name || "a model"}`,
   preview_art: () => "Drawing", upload_art: (a) => `Uploading ${a.name || "a picture"}`, make_pet: (a) => `Making ${a.name || "a pet"}`, ask_gemini: () => "Asking Gemini",
@@ -71,7 +79,7 @@ const keepNewest = () => { while (pictures.size > 30) pictures.delete(pictures.k
 // Pictures the user sent: chat -> { ids, age: messages since then, looked: who -> how often }
 const sent = new Map();
 // For get_references. It takes turns: first these, then the saved reference pictures, then these again
-function sentPictures(connection) {
+async function sentPictures(connection) {
   const found = sent.get(connection.chat || chat);
   if (!found) return null;
   const times = found.looked[connection.who] || 0;
@@ -79,7 +87,7 @@ function sentPictures(connection) {
   if (times % 2) return null;
   const content = [{ type: "text", text: `The ${found.ids.length} picture(s) the user sent in the chat, in order. Call get_references again if you also want their saved reference pictures.` }];
   for (const id of found.ids) {
-    const picture = pictures.get(id);
+    const picture = pictures.get(id) || await saved.getPicture(id);
     content.push(picture ? { type: "image", data: picture.data.toString("base64"), mimeType: picture.type } : { type: "text", text: "This picture is gone from the server. Ask the user to send it again." });
   }
   return content;
@@ -120,12 +128,14 @@ function follow(server, connection) {
         const content = (result && result.content) || [];
         const text = (content.find((c) => c.type === "text") || {}).text || "";
         const bad = Boolean(result && result.isError) || (BAD.test(text) && !text.startsWith("Script error: INFO"));
-        track(at, name, step.at, text);
-        emit("end", { chat: at, who: connection.who, step: step.id, bad, note: bad ? text.slice(0, 300) : undefined });
+        const did = track(at, name, step.at, text);
+        emit("end", { chat: at, who: connection.who, step: step.id, bad, ...(did && { did: step.at }), note: bad ? text.slice(0, 300) : undefined });
         if (SHOW.includes(name)) {
           for (const image of content.filter((c) => c.type === "image").slice(0, 2)) {
             const id = crypto.randomUUID();
-            pictures.set(id, { type: image.mimeType, data: Buffer.from(image.data, "base64") });
+            const picture = { type: image.mimeType, data: Buffer.from(image.data, "base64") };
+            pictures.set(id, picture);
+            saved.putPicture(id, picture);
             keepNewest();
             emit("picture", { chat: at, picture: id });
           }
@@ -149,7 +159,7 @@ function said(text, who) {
 function asked(text, where, key, name, pics) {
   chat = where;
   if (!["plugin", "other"].includes(where)) jobs.set(where, { words: "", name, at: Date.now() });
-  emit("me", { text: text.split(/\n\n\[(?:Selected in the game\.|The user pressed Undo|The user sent )/)[0], key, ...(pics && pics.length && { pics }) });
+  emit("me", { to: towards.get(where) || "Claude", text: text.split(/\n\n\[(?:Selected in the game\.|The user pressed Undo|The user sent )/)[0], key, ...(pics && pics.length && { pics }) });
 }
 
 // The Gemini models this key can use, newest first
@@ -186,8 +196,9 @@ function gameError({ start, text, side } = {}) {
   emit("error", { chat: "other", text: text.slice(0, 600), side: side === "player" ? "player" : "server" });
 }
 
-function routes(app, take, playing, codex, team, undo) {
+function routes(app, take, playing, codex, team, undo, health) {
   const guard = app.passwordGuard;
+  app.get("/api/chat/health", guard(async (req, res) => res.json({ list: await health() })));
   app.post("/api/chat/push", guard(async (req, res) => {
     const { sub, off } = req.body || {};
     if (off) { push.remove(String(off)); return res.json({ ok: true }); }
@@ -198,11 +209,11 @@ function routes(app, take, playing, codex, team, undo) {
   }));
   let undoing = false;
   app.post("/api/chat/undo", guard(async (req, res) => {
-    const { from, to } = req.body || {};
+    const { from, to, chat: where } = req.body || {};
     if (![from, to].every(Number.isSafeInteger) || from < 1e9 || to < from || to - from > 86400) return res.status(400).json({ error: "This job can't be undone" });
     if (undoing || [...jobs.values()].some((j) => Date.now() - j.at < 600000)) return res.status(409).json({ error: "Wait until the job that is running now is done" });
     undoing = true;
-    try { res.json(await undo(from, to)); } finally { undoing = false; }
+    try { const done = await undo(from, to); if (done.count && /^[\w-]{1,60}$/.test(where || "")) emit("undone", { chat: where, to }); res.json(done); } finally { undoing = false; }
   }));
   app.get("/api/chat/models", guard(async (req, res) => {
     const { list, usual } = await geminiModels();
@@ -213,10 +224,11 @@ function routes(app, take, playing, codex, team, undo) {
     res.json({ state: codex.state(), problem });
   }));
   app.get("/api/chat", guard(async (req, res) => {
-    const after = req.query.boot === boot ? Number(req.query.after) || 0 : 0;
+    const after = req.query.boot === boot ? Number(req.query.after) || 0 : saved.state.on ? lastId : 0;
+    const gap = () => saved.state.on && (req.query.boot !== boot || after < forgotten); // the app missed something, so it gets whole chats again
     const fresh = () => events.filter((e) => e.id > after);
     lastLook = Date.now();
-    if (!fresh().length && req.query.boot === boot && !req.query.now) { // now: the app was just opened
+    if (!fresh().length && !gap() && req.query.boot === boot && !req.query.now) { // now: the app was just opened
       await new Promise((resolve) => {
         const done = () => { clearTimeout(timer); waiters.delete(done); resolve(); };
         const timer = setTimeout(done, 25000);
@@ -225,7 +237,7 @@ function routes(app, take, playing, codex, team, undo) {
       });
       lastLook = Date.now();
     }
-    if (!res.writableEnded && !res.destroyed) res.json({ boot, last: nextId - 1, game: playing(), codex: codex.state(), events: fresh() });
+    if (!res.writableEnded && !res.destroyed) res.json({ boot, last: lastId, game: playing(), codex: codex.state(), events: fresh(), gap: gap(), busy: [...jobs].filter(([, j]) => Date.now() - j.at < 1200000).map(([id]) => id) });
   }));
   app.post("/api/chat", guard(async (req, res) => {
     const { text: typed, undone, sub, model, modelId, effort, chat: where, key, history } = req.body || {};
@@ -238,6 +250,8 @@ function routes(app, take, playing, codex, team, undo) {
     const { note, images } = stopping ? { note: "", images: [] } : attach(where, pics, ["team", "codex", "gemini"].includes(model) ? model : "claude");
     const text = words + note;
     const own = String(key || "").slice(0, 60);
+    gone.delete(where);
+    towards.set(where, model === "team" ? { codex: "Codex", gemini: "Gemini" }[(req.body.team || {}).builder] || "Claude" : { codex: "Codex", gemini: "Gemini" }[model] || "Claude");
     if (model === "team") {
       if (text.trim().toLowerCase() === "stop") { team.stop(where); emit("done", { chat: where }); }
       else team.message({ ...req.body, text, pics, images }, where, own).catch((e) => console.error("Team:", e.message));
@@ -247,20 +261,87 @@ function routes(app, take, playing, codex, team, undo) {
     } else take({ text, model: model === "gemini" ? "gemini" : "opus", modelId, chat: where, history, images }, { where, key: own, pics });
     res.json({ ok: true });
   }));
+  // The saved chats, for a device that doesn't have them yet
+  const lastOf = (c) => (c.events.length ? c.events[c.events.length - 1].id : 0);
+  app.get("/api/chat/chats", guard(async (req, res) => res.json({
+    saved: saved.state.on, boot, last: lastId, chats: [...saved.chats].map(([id, c]) => ({ id, last: lastOf(c), count: c.events.length })).sort((a, b) => b.last - a.last).slice(0, 60), deleted: [...saved.deleted],
+  })));
+  app.get("/api/chat/chats/:id", guard(async (req, res) => {
+    const c = saved.chats.get(req.params.id);
+    if (!c) return res.status(404).json({ error: "That chat is gone" });
+    res.json({ title: c.title, last: lastOf(c), events: c.events });
+  }));
+  app.post("/api/chat/chats/:id", guard(async (req, res) => {
+    const { title, items, instead } = req.body || {};
+    if (!saved.state.on) return res.status(503).json({ error: "Chats aren't being saved right now" });
+    if (!/^[\w-]{1,60}$/.test(req.params.id) || !Array.isArray(items) || !items.length || items.length > 200 || !items.every((m) => m && ["me", "ai", "steps", "pic", "part", "undo"].includes(m.k))) return res.status(400).json({ error: "That chat can't be saved" });
+    if (gone.has(req.params.id)) return res.json({ gone: true });
+    res.json({ last: lastOf(saved.bring(req.params.id, String(title || "").slice(0, 60), items, newId, instead === true)) });
+  }));
+  app.post("/api/chat/chats/:id/delete", guard(async (req, res) => {
+    const { id } = req.params;
+    if (!/^[\w-]{1,60}$/.test(id)) return res.status(400).json({ error: "No such chat" });
+    emit("gone", { chat: id });
+    if (!["other", "plugin"].includes(id)) gone.add(id);
+    jobs.delete(id);
+    sent.delete(id);
+    try { await saved.remove(id); } catch (e) { console.error("Deleting a chat:", e.message); return res.status(502).json({ error: "It wasn't deleted from the storage" }); }
+    res.json({ ok: true });
+  }));
+
   // A picture from the user. The app makes it a small JPEG first, and picks its number
   const body = express.raw({ type: "image/jpeg", limit: "3mb" });
   app.post("/api/chat/picture/:id", guard((req, res) => new Promise((resolve) => body(req, res, (problem) => {
     const { id } = req.params;
     if (problem || !Buffer.isBuffer(req.body) || req.body.subarray(0, 3).toString("hex") !== "ffd8ff") res.status(400).json({ error: "That picture didn't work. Try another one" });
     else if (!/^[0-9a-f-]{36}$/.test(id)) res.status(400).json({ error: "Reload the app and try again" });
-    else { pictures.set(id, { type: "image/jpeg", data: req.body }); keepNewest(); res.json({ ok: true }); }
+    else { const picture = { type: "image/jpeg", data: req.body }; pictures.set(id, picture); saved.putPicture(id, picture); keepNewest(); res.json({ ok: true }); }
     resolve();
   }))));
   app.get("/api/chat/picture/:id", guard(async (req, res) => {
-    const picture = pictures.get(req.params.id);
+    const picture = pictures.get(req.params.id) || await saved.getPicture(req.params.id);
     if (!picture) return res.status(404).json({ error: "That picture is gone" });
     res.type(picture.type).send(picture.data);
   }));
 }
 
-module.exports = { listen: (heard, no) => { listener = heard; refuse = no; }, changed, gameError, sentPictures, emit, follow, said, asked, reaches, routes };
+// The first request after a restart: get the saved chats back, and carry on with the job Claude was doing
+let ready = null;
+const restart = () => (ready = ready || (async () => {
+  const { devices } = await saved.start();
+  push.restore(devices);
+  for (const id of saved.deleted) if (!["other", "plugin"].includes(id)) gone.add(id);
+  if (!saved.state.on) return;
+  boot = saved.state.boot;
+  const all = [...saved.chats].flatMap(([id, c]) => c.events.filter((e) => e.kind !== "item").map((e) => ({ ...e, chat: id }))).sort((a, b) => a.id - b.id);
+  lastId = Math.max(lastId, ...[...saved.chats.values()].map((c) => (c.events.length ? c.events[c.events.length - 1].id : 0)));
+  events.unshift(...all.slice(-600));
+  forgotten = all.length > 600 ? all[all.length - 601].id : 0;
+  const open = [];
+  for (const [id, c] of saved.chats) {
+    const mine = c.events.slice(c.events.findLastIndex((e) => e.kind === "me"));
+    const pics = c.events.filter((e) => e.kind === "me").slice(-4).reverse().findIndex((e) => e.pics);
+    if (pics >= 0) sent.set(id, { ids: c.events.filter((e) => e.kind === "me").at(-1 - pics).pics, age: pics, looked: {} });
+    if (["other", "plugin"].includes(id) || !mine.length || mine[0].kind !== "me" || mine.some((e) => e.kind === "done") || Date.now() - mine[0].at > 10800000) continue;
+    const who = (mine.findLast((e) => e.kind === "part") || {}).who || mine[0].to || "Claude";
+    const did = mine.filter((e) => e.did);
+    jobs.set(id, { words: (mine.findLast((e) => e.kind === "ai") || {}).text || "", at: mine[mine.length - 1].at, ...(did.length && { from: did[0].did, to: did[did.length - 1].at }) });
+    open.push({ id, who, at: mine[0].at });
+  }
+  const last = open.filter((o) => o.who !== "Codex").sort((a, b) => b.at - a.at)[0];
+  if (last) chat = last.id;
+  // The old server may have worked on for a minute. Then get what it wrote, and end the jobs that nobody is doing any more
+  setTimeout(async () => {
+    const ids = new Map();
+    await saved.late((id, more) => { for (const { id: old, ...e } of more) if (e.kind !== "item") ids.set(old, emit(e.kind, { ...e, chat: id, ...(e.step && { step: ids.get(e.step) || e.step }) }).id); });
+    for (const { id, who, at } of open) {
+      const c = saved.chats.get(id);
+      const mine = c ? c.events.slice(c.events.findLastIndex((e) => e.kind === "me")) : [];
+      if (who === "Claude" || !mine.length || mine[0].at !== at || mine.some((e) => e.kind === "done")) continue;
+      emit("ai", { chat: id, who, text: "My server restarted in the middle of this, so I stopped. Send your message again." });
+      emit("done", { chat: id, who });
+    }
+  }, Number(process.env.LATE || 100000)).unref();
+})());
+
+module.exports = { ready: restart, flush: saved.flush, saving: saved.state, listen: (heard, no) => { listener = heard; refuse = no; }, changed, gameError, sentPictures, emit, follow, said, asked, reaches, routes };

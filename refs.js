@@ -36,7 +36,7 @@ module.exports = (server, fromChat = () => null) => {
   server.tool("get_references", "Look at the pictures the user sent with their chat message, or at the newest reference pictures they uploaded. Call before making models or UI",
     { limit: z.number().int().min(1).max(6).default(3) },
     async ({ limit }) => {
-      const sent = fromChat();
+      const sent = await fromChat();
       if (sent) return { content: sent };
       try {
         return { content: await fetchPictures(limit) };

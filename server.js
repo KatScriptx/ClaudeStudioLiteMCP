@@ -216,6 +216,8 @@ ${code}]${eq}]
     },
     ({ className, name, code, path }) => send("save", `${className}\n${path}\n${name}\n${code}`));
   server.tool("undo_save", "Undo your last change (a saved script or a script you ran)", {}, () => send("undo"));
+  server.tool("check_health", "See whether the server, saved chats, RuStudio, the doorbell, Codex, Gemini and notifications work, and what to do if one doesn't", {},
+    async () => reply((await health()).map((h) => `${h.ok ? "OK" : h.ok === false ? "PROBLEM" : "off"} - ${h.name}: ${h.text}`).join("\n")));
   require("./refs")(server, () => chatApp.sentPictures(connection));
   require("./obsidian")(server);
   require("./team")(server);
@@ -227,6 +229,8 @@ ${code}]${eq}]
 
 const app = express();
 app.use((req, res, next) => (req.path === "/api/translate-plugin" ? next() : express.json({ limit: "1mb" })(req, res, next)));
+// The first real request gets the saved chats. Not the health check: then the server from before the update is still working
+app.use((req, res, next) => (req.path === "/" ? next() : chatApp.ready().then(() => next(), next)));
 require("./engine")(app);
 require("./bootstrap")(app); // CLAUDE LITE loader endpoint
 require("./prompty")(app, SECRET); // Prompty: the website tab and the plugin button
@@ -336,10 +340,11 @@ const team = require("./teamwork")(chatApp, (ai, text, t) => {
   else if (ai === "gemini") agent.take("stop", "gemini");
   else pressStop();
 });
+const health = require("./health")({ playing, lastSeen: () => lastSeen, codex, saving: chatApp.saving, chats: () => require("./saved").chats.size, devices: () => require("./push").count() });
 chatApp.listen(team.heard, team.refuse);
 // The Undo button works after Stop too
 const undo = (from, to) => require("./undo")(async (code) => (await send("run", code, "You", true)).content[0].text, from, to);
-chatApp.routes(app, takeMessage, playing, codex, team, undo);
+chatApp.routes(app, takeMessage, playing, codex, team, undo, health);
 
 app.post(`/error/${SECRET}`, (req, res) => { chatApp.gameError(req.body || {}); res.sendStatus(200); });
 app.post(`/result/${SECRET}`, (req, res) => {
@@ -351,5 +356,7 @@ app.post(`/result/${SECRET}`, (req, res) => {
 
 require("./look").routes(app, SECRET); // pictures for see_game
 require("./addon")(app, SECRET); // Add-ons converter
+// Render says goodbye before a restart: save what isn't saved yet
+process.on("SIGTERM", () => Promise.race([chatApp.flush(), new Promise((r) => setTimeout(r, 8000))]).finally(() => process.exit(0)));
 app.get("/", (req, res) => res.send("OK"));
 app.listen(process.env.PORT || 3000, () => console.log("Running"));
