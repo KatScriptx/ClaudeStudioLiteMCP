@@ -7,9 +7,9 @@ local O = CFrame.new(500, 0, 0)
 local rng = Random.new(7)
 local function rgb(...) return Color3.fromRGB(...) end
 local C = {
-	slate = rgb(92, 108, 140), slateL = rgb(116, 133, 165), slateD = rgb(68, 81, 110), slateX = rgb(52, 62, 88),
+	slate = rgb(112, 119, 136), slateL = rgb(138, 146, 163), slateD = rgb(86, 92, 110), slateX = rgb(62, 66, 82),
 	grass = rgb(122, 198, 50), grassL = rgb(152, 218, 66), grassD = rgb(92, 168, 46), moss = rgb(74, 140, 44),
-	path = rgb(232, 212, 168), pathD = rgb(208, 184, 138), pathL = rgb(244, 230, 196), sand = rgb(222, 190, 136), sandD = rgb(206, 170, 116),
+	path = rgb(214, 190, 142), pathD = rgb(188, 160, 112), pathL = rgb(228, 208, 166), sand = rgb(222, 190, 136), sandD = rgb(206, 170, 116),
 	wood = rgb(134, 82, 48), woodL = rgb(190, 130, 72), woodD = rgb(88, 52, 36),
 	pink = rgb(240, 138, 184), pinkL = rgb(252, 180, 212), pinkD = rgb(212, 100, 154),
 	leaf = rgb(84, 172, 58), leafL = rgb(126, 206, 74), leafD = rgb(56, 132, 52),
@@ -176,13 +176,26 @@ cliff(facing(-84, 42, 0, 1), 52, 24, 16, true)
 cliff(facing(84, 42, 0, 1), 52, 24, 16, true)
 cliff(facing(-57, 98, -1, 0), 90, 16, 14, true)
 cliff(facing(57, 98, 1, 0), 90, 16, 14, true)
--- far rocks, so there is something behind everything
-for _, r in {{-165, -120, 96}, {-172, -30, 84}, {168, -100, 104}, {174, 0, 88}, {-70, -232, 100}, {40, -238, 116}, {120, -226, 92}, {-130, 110, 90}, {132, 116, 98}} do
-	local w = even(34, 48)
-	box(r[1], r[3] / 2, r[2], w, r[3], w, C.slate)
-	box(r[1] + 3, r[3] + 1, r[2], w + 2, 4, w + 2, C.grass)
-	box(r[1] - w * 0.12, r[3] + 12, r[2] + 2, w * 0.62, 22, w * 0.62, C.slateL)
-	box(r[1] - w * 0.12, r[3] + 24, r[2] + 2, w * 0.66, 3, w * 0.66, C.grassD)
+-- fill the corners, so you can't look through
+for _, r in {{-120, -180, 30, 72}, {120, -180, 30, 66}, {-119, 47, 24, 60}, {120, 46, 24, 66}, {-66, 54, 18, 52}, {66, 54, 18, 56}} do
+	local x, z, w, h = r[1], r[2], r[3], r[4]
+	box(x, h / 2, z, w, h, w, C.slate) box(x, h + 1, z, w + 2, 2, w + 2, C.grass)
+	for _, f in {facing(x - w / 2 + 0.2, z, -1, 0), facing(x + w / 2 - 0.2, z, 1, 0), facing(x, z - w / 2 + 0.2, 0, -1), facing(x, z + w / 2 - 0.2, 0, 1)} do
+		for _ = 1, 2 do part(Vector3.new(even(4, 8), even(4, 8), 2), f * CFrame.new(rng:NextNumber(-w / 4, w / 4), rng:NextNumber(30, h - 8), 0), pick({C.slateL, C.slateD}), true) end
+		for i = -2, 2 do part(Vector3.new(3, pick({2, 4, 6}), 1.4), f * CFrame.new(i * w / 5.2, h - 1.5, -0.6), pick({C.grass, C.grassD}), true) end
+	end
+end
+-- far rocks: a few steps each, so there is something behind everything
+for _, r in {{-168, -120, 92}, {-174, -30, 78}, {172, -100, 100}, {176, 0, 82}, {-70, -234, 96}, {40, -240, 112}, {124, -230, 86}, {-134, 110, 80}, {136, 116, 92}} do
+	local x, z, h = r[1], r[2], r[3]
+	local w = even(30, 40)
+	for i, b in {{0, 0, 1, 1}, {0.55, 0.25, 0.7, 0.72}, {-0.5, 0.35, 0.75, 0.56}, {-0.1, -0.55, 0.8, 0.64}, {0.1, 0.1, 0.55, 1.22}} do
+		local bw, bh = w * b[3], h * b[4]
+		local bx, bz = x + w * b[1], z + w * b[2]
+		box(bx, bh / 2, bz, bw, bh, bw, i % 2 == 0 and C.slateL or C.slate)
+		box(bx, bh + 1, bz, bw + 2, 2.4, bw + 2, i % 2 == 0 and C.grassD or C.grass)
+		box(bx, bh * 0.62, bz, bw + 1.2, 5, bw + 1.2, C.slateD, true)
+	end
 end
 
 -- Waterfall and pool in the corner by the gate
