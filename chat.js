@@ -87,8 +87,8 @@ const keepNewest = () => { while (pictures.size > 30) pictures.delete(pictures.k
 
 // Imagety: chat -> "idea" or "sheet", what Codex is drawing there now
 const drawing = new Map();
-// The two pictures of one sheet have the same id, only the last character is 1 (every side) or 2 (the details).
-// So they find each other, also after a restart
+// Some sheets have two pictures (31 December, before it was one again). They have the same id, only the last character is 1 or 2,
+// so they find each other, also after a restart
 const half = (id, n) => id.slice(0, -1) + n;
 async function loadPicture(id) {
   if (!/^[0-9a-f-]{36}$/.test(String(id || ""))) return false;
@@ -119,7 +119,7 @@ function drawn(where, picture) {
 
 // Starts a drawing. pics: numbers of pictures that are in memory
 const desk = { busy: false, status: "", problem: "", pictures: [] }; // what the plugin's Imagety page shows
-// mode: "draw" is two pictures, every side and the details, "ideas" is two quick ones, "sheet" is "draw" for a picked idea
+// mode: "draw" is one picture with every side and the details, "ideas" is two quick ones, "sheet" is "draw" for a picked idea
 const designs = new Set(); // every picture that was drawn here
 function draw(codex, { mode, text, note, pics, where, key, model, effort }) {
   towards.set(where, "Codex");
@@ -129,7 +129,7 @@ function draw(codex, { mode, text, note, pics, where, key, model, effort }) {
   const style = sheet || change ? [] : imagety.style(text);
   drawing.set(where, { kind: mode === "ideas" ? "idea" : "sheet", sheet: crypto.randomUUID(), count: 0, fresh: !sheet && !pics.some((id) => desk.pictures.some((p) => p.id === id)) });
   if (where === "plugin") Object.assign(desk, { busy: true, problem: "", words: "" });
-  emit("status", { chat: where, text: mode === "ideas" ? "Drawing 2 ideas, a minute or two..." : "Drawing 2 pictures: every side, then the details. A few minutes..." });
+  emit("status", { chat: where, text: mode === "ideas" ? "Drawing 2 ideas, a minute or two..." : "Drawing the full sheet, a minute or two..." });
   codex.message({ text: sheet ? imagety.prompts.sheet(String(note || "").slice(0, 2000)) : imagety.prompts[mode](text, mine.length, style.length, change), chat: where, model, effort, history: [], team: true, draw: [...mine, ...style] })
     .catch((e) => console.error("Imagety:", e.message));
 }
