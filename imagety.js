@@ -22,8 +22,9 @@ function style(text) {
   });
 }
 
-const LOOK = `The look: a Roblox stud voxel build that can really be made. Big simple blocks in clear layers, slightly rounded edges, flat square studs on the surfaces, 6 to 8 colors. No realism, no tiny random detail, no text except a short sign if it needs one.
-The camera and light: plain light gray background, soft even light. No glow, no blur, no fog, no dramatic light.`;
+const LOOK = `If the user asks for another style, or sends a picture of a style they want, that style wins over the look below and over the vault pictures: its shapes, colors, mood and glowing parts. Keep it something that can really be built from simple 3D pieces, and make your own design, not a copy of the picture.
+The usual look: a Roblox stud voxel build that can really be made. Big simple blocks in clear layers, slightly rounded edges, flat square studs on the surfaces, 6 to 8 colors. No realism, no tiny random detail, no text except a short sign if it needs one.
+The camera and light: plain light gray background, soft even light. No blur, no fog, no dramatic light. If the user wants glow, never color a whole part in one flat neon color. Build it up in 3 clear steps along each piece: dark at the base, a rich middle color, and the brightest color only on the thin tips and edges. Most of the design stays dark, so the tips stand out. No haze around it.`;
 const START = "[Imagety] You are the designer. You only draw pictures now: use your built-in image generation tool, one call for each picture. Don't use the game tools, don't write code, don't look for files and don't save or copy the pictures, the app picks them up by itself.";
 const quote = (text) => `"""\n${text}\n"""`;
 const prompts = {
@@ -38,7 +39,7 @@ Make it your own design, not a copy of a known game or character.
 End with one short, simple sentence about how the pictures differ.`,
   sheet: (text) => `${START}
 The attached picture is the design the user picked${text ? `. They said:\n${quote(text)}` : "."}
-Draw one model sheet of exactly this design, as one wide picture. Same parts, same number of posts, same colors in every view:
+Draw one model sheet of exactly this design, as one wide picture. Same parts, same number of each, same style and same colors in every view:
 - big: from a front corner
 - flat and straight, at the same scale and lined up: front, side, back
 - one close-up of the part with the most detail
@@ -48,6 +49,6 @@ For a map or area: the wide view, a simple map from above, and close-ups of 3 ma
 ${LOOK}
 End with one short sentence.`,
 };
-const BUILD = "[Imagety: this picture is a design the user picked. Call get_references to see it if you can't. First list what is in it: parts, how many of each, sizes next to the character, colors. Read the building rules and reuse the matching style pack. For a 3D model or map piece use Blender: soft uneven edges, one object per color, named like rim_woodstud_134_82_48 or base_stud_112_119_136 so it keeps its studs, UVs with 1 unit = 1 stud. Use preview_blender, compare it with the picture from the front, the side and the corner, and fix the differences, up to 3 rounds. If the views in the picture don't agree, the big one is right. A map area is built from pieces like that. For a menu or window use the Toybox kit. Then show the user what you have and ask before anything goes into the game or replaces something. Say what is still different from the picture.]";
+const BUILD = "[Imagety: this picture is a design the user picked. Call get_references to see it if you can't. First list what is in it: parts, how many of each, sizes next to the character, colors. Read the building rules and reuse the matching style pack. For a 3D model or map piece use Blender: soft uneven edges, one object per color, named like rim_woodstud_134_82_48 or base_stud_112_119_136 so it keeps its studs, UVs with 1 unit = 1 stud. If the design has no studs, like sharp low-poly feathers, leave the word stud out of the names and build those sharp shapes instead. Glow is never one flat neon part: make the dark, middle and bright steps separate objects, use Neon only for the thin bright tips, and add at most one soft light and a few small slow particles in the same color. Use preview_blender, compare it with the picture from the front, the side and the corner, and fix the differences, up to 3 rounds. If the views in the picture don't agree, the big one is right. A map area is built from pieces like that. For a menu or window use the Toybox kit. Then show the user what you have and ask before anything goes into the game or replaces something. Say what is still different from the picture.]";
 
 module.exports = { START, prompts, style, BUILD };
