@@ -1,0 +1,53 @@
+// Imagety in the chat app: Codex draws how something should look, before anyone builds it.
+// 1. "ideas": two quick pictures. 2. "sheet": the one the user picked, from the front, side and back. 3. "build": Claude makes it from the sheet.
+const fs = require("fs");
+const path = require("path");
+const VAULT = path.join(__dirname, "vault", "Studded");
+const MODELS = path.join(VAULT, "Models/stud-voxel/examples/previews");
+const SCREENS = path.join(VAULT, "UI/toybox-ui/screenshots");
+
+// Two pictures from the user's own style packs that fit the idea best
+const SHOW = [
+  [/\b(ui|gui|hud|menu|window|button|screen|index|quest|reward|setting)s?\b/i, SCREENS, ["shop.jpg", "quests.jpg"]],
+  [/\b(map|lobby|spawn|world|area|zone|island|cliff|waterfall|wall|mountain|terrain|lane)s?\b/i, MODELS, ["Terrain_sheet.png", "Props_sheet.png"]],
+  [/\b(gate|castle|tower|portal|arch|bridge)s?\b/i, MODELS, ["CastleGate_sheet.png", "Watchtower_sheet.png"]],
+  [/\b(pet|cute|animal|cat|dog|bunny|fox|duck|penguin|bear)s?\b/i, MODELS, ["Duck_sheet.png", "Penguin_sheet.png"]],
+  [/\b(boss|dragon|monster|guardian|enemy|mob|golem|robot|mech)(e?s)?\b/i, MODELS, ["WarRhino_sheet.png", "ArcaneTrain_sheet.png"]],
+  [/\b(sword|gun|blade|bow|weapon|staff)s?\b/i, MODELS, ["Blades_sheet.png", "Ranged_sheet.png"]],
+];
+function style(text) {
+  const [, folder, names] = SHOW.find(([words]) => words.test(text)) || [0, MODELS, ["Shop_sheet.png", "Props_sheet.png"]];
+  return names.flatMap((name) => {
+    try { return [{ type: name.endsWith("png") ? "image/png" : "image/jpeg", data: fs.readFileSync(path.join(folder, name)).toString("base64") }]; } catch { return []; }
+  });
+}
+
+const LOOK = `The look: a Roblox stud voxel build that can really be made. Big simple blocks in clear layers, slightly rounded edges, flat square studs on the surfaces, 6 to 8 colors. No realism, no tiny random detail, no text except a short sign if it needs one.
+The camera and light: plain light gray background, soft even light. No glow, no blur, no fog, no dramatic light.`;
+const START = "[Imagety] You are the designer. You only draw pictures now: use your built-in image generation tool, one call for each picture. Don't use the game tools, don't write code, don't look for files and don't save or copy the pictures, the app picks them up by itself.";
+const quote = (text) => `"""\n${text}\n"""`;
+const prompts = {
+  ideas: (text, own, vault) => `${START}
+The user wants to see a design for their Roblox game:
+${quote(text)}
+${own ? `The first ${own} attached picture(s) are from the user, for this design. ` : ""}${vault ? `The ${own ? "other" : "attached"} ${vault} show the user's own style: match their blocks, studs and colors, but don't copy the things in them.` : ""}
+If this is a change to a picture you made earlier in this chat, make that picture again with only that change: one picture. If it is something new, make 2 different ideas: two separate pictures, not one split in two.
+Each picture shows the whole thing once, big, from a front corner, a little from above. For a map or area: one wide view with one main thing, paths to it and some empty space. For a menu or window: the screen from the front, in the style of the attached screens.
+${LOOK}
+Make it your own design, not a copy of a known game or character.
+End with one short, simple sentence about how the pictures differ.`,
+  sheet: (text) => `${START}
+The attached picture is the design the user picked${text ? `. They said:\n${quote(text)}` : "."}
+Draw one model sheet of exactly this design, as one wide picture. Same parts, same number of posts, same colors in every view:
+- big: from a front corner
+- flat and straight, at the same scale and lined up: front, side, back
+- one close-up of the part with the most detail
+- a row of its 6 to 8 colors as plain squares
+- a plain blocky Roblox-size character standing next to the front view, to show the size
+For a map or area: the wide view, a simple map from above, and close-ups of 3 main things. For a menu or window: the screen from the front, a button and a card up close, and the colors.
+${LOOK}
+End with one short sentence.`,
+};
+const BUILD = "[Imagety: this picture is a design the user picked. Call get_references to see it if you can't. First list what is in it: parts, how many of each, sizes next to the character, colors. Read the building rules and reuse the matching style pack. For a 3D model or map piece use Blender: soft uneven edges, one object per color, named like rim_woodstud_134_82_48 or base_stud_112_119_136 so it keeps its studs, UVs with 1 unit = 1 stud. Use preview_blender, compare it with the picture from the front, the side and the corner, and fix the differences, up to 3 rounds. If the views in the picture don't agree, the big one is right. A map area is built from pieces like that. For a menu or window use the Toybox kit. Then show the user what you have and ask before anything goes into the game or replaces something. Say what is still different from the picture.]";
+
+module.exports = { START, prompts, style, BUILD };

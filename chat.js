@@ -4,6 +4,7 @@ const crypto = require("crypto");
 const express = require("express");
 const push = require("./push");
 const saved = require("./saved");
+const imagety = require("./imagety");
 
 let boot = crypto.randomUUID().slice(0, 8); // stays the same when the chats are saved. Otherwise it tells the app that the server restarted and the numbers begin again
 const events = [];
@@ -24,6 +25,12 @@ function emit(kind, data = {}) {
   const job = jobs.get(event.chat);
   if (job) { job.at = event.at; if (kind === "ai") job.words = event.text; }
   if (listener && listener(event)) return event;
+  const art = event.who === "Codex" || !event.who ? drawing.get(event.chat) : null;
+  if (art && kind === "ai") art.said = true;
+  if (art && kind === "done") {
+    drawing.delete(event.chat);
+    if (event.who && !art.count) emit("ai", { chat: event.chat, who: "Codex", text: art.said ? "No picture came out this time. Try again, or check your ChatGPT limit under Settings, Usage." : "I couldn't draw that. Check your ChatGPT limit under Settings, Usage." });
+  }
   if (gone.has(event.chat) && kind !== "gone") return event; // a late answer in a chat that was deleted
   if (kind === "done" && job) {
     jobs.delete(event.chat);
@@ -75,6 +82,17 @@ const SHOW = ["see_game", "preview_blender", "run_blender", "preview_art"];
 const BAD = /^(Script error|Error|Timed out|The loader script is not connected|The user pressed Stop|Blender error|Tool failed)/;
 
 const keepNewest = () => { while (pictures.size > 30) pictures.delete(pictures.keys().next().value); };
+
+// Imagety: chat -> "idea" or "sheet", what Codex is drawing there now
+const drawing = new Map();
+function drawn(where, picture) {
+  const id = crypto.randomUUID();
+  pictures.set(id, picture);
+  saved.putPicture(id, picture);
+  keepNewest();
+  emit("picture", { chat: where, who: "Codex", picture: id, ...(drawing.has(where) && { design: drawing.get(where).kind }) });
+  if (drawing.has(where)) drawing.get(where).count++;
+}
 
 // Pictures the user sent: chat -> { ids, age: messages since then, looked: who -> how often }
 const sent = new Map();
@@ -159,7 +177,7 @@ function said(text, who) {
 function asked(text, where, key, name, pics) {
   chat = where;
   if (!["plugin", "other"].includes(where)) jobs.set(where, { words: "", name, at: Date.now() });
-  emit("me", { to: towards.get(where) || "Claude", text: text.split(/\n\n\[(?:Selected in the game\.|The user pressed Undo|The user sent )/)[0], key, ...(pics && pics.length && { pics }) });
+  emit("me", { to: towards.get(where) || "Claude", text: text.split(/\n\n\[(?:Selected in the game\.|The user pressed Undo|The user sent |Imagety:)/)[0], key, ...(pics && pics.length && { pics }) });
 }
 
 // The Gemini models this key can use, newest first
@@ -248,10 +266,24 @@ function routes(app, take, playing, codex, team, undo, health) {
     if (!/^[\w-]{1,60}$/.test(String(where || ""))) return res.status(400).json({ error: "Reload the app and try again" });
     const stopping = typed.trim().toLowerCase() === "stop" && !pics.length;
     const { note, images } = stopping ? { note: "", images: [] } : attach(where, pics, ["team", "codex", "gemini"].includes(model) ? model : "claude");
-    const text = words + note;
+    const text = words + (req.body.design === "build" ? "\n\n" + imagety.BUILD : note);
     const own = String(key || "").slice(0, 60);
     gone.delete(where);
-    towards.set(where, model === "team" ? { codex: "Codex", gemini: "Gemini" }[(req.body.team || {}).builder] || "Claude" : { codex: "Codex", gemini: "Gemini" }[model] || "Claude");
+    towards.set(where, model === "team" ? { codex: "Codex", gemini: "Gemini" }[(req.body.team || {}).builder] || "Claude" : { codex: "Codex", imagety: "Codex", gemini: "Gemini" }[model] || "Claude");
+    if (model === "imagety") {
+      if (stopping) { drawing.delete(where); codex.stop(where); return res.json({ ok: true }); }
+      const sheet = req.body.design === "sheet";
+      if (sheet && !pics.length) return res.status(400).json({ error: "Pick a picture first" });
+      towards.set(where, "Codex");
+      asked(typed || "(picture)", where, own, "Imagety", pics);
+      const mine = pics.map((id) => ({ type: pictures.get(id).type, data: pictures.get(id).data.toString("base64") }));
+      const style = sheet ? [] : imagety.style(typed);
+      drawing.set(where, { kind: sheet ? "sheet" : "idea", count: 0 });
+      emit("status", { chat: where, text: sheet ? "Drawing the full sheet, a minute or two..." : "Drawing ideas, a minute or two..." });
+      codex.message({ text: sheet ? imagety.prompts.sheet(String(req.body.note || "").slice(0, 2000)) : imagety.prompts.ideas(typed, mine.length, style.length), chat: where, model: modelId, effort, history: [], team: true, draw: [...mine, ...style] })
+        .catch((e) => console.error("Imagety:", e.message));
+      return res.json({ ok: true });
+    }
     if (model === "team") {
       if (text.trim().toLowerCase() === "stop") { team.stop(where); emit("done", { chat: where }); }
       else team.message({ ...req.body, text, pics, images }, where, own).catch((e) => console.error("Team:", e.message));
@@ -344,4 +376,4 @@ const restart = () => (ready = ready || (async () => {
   }, Number(process.env.LATE || 100000)).unref();
 })());
 
-module.exports = { ready: restart, flush: saved.flush, saving: saved.state, listen: (heard, no) => { listener = heard; refuse = no; }, changed, gameError, sentPictures, emit, follow, said, asked, reaches, routes };
+module.exports = { ready: restart, flush: saved.flush, saving: saved.state, listen: (heard, no) => { listener = heard; refuse = no; }, changed, drawn, gameError, sentPictures, emit, follow, said, asked, reaches, routes };

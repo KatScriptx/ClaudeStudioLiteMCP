@@ -10,6 +10,7 @@ const FALLBACK = [["gpt-6.3-astra", "GPT-6.3-Astra"], ["gpt-6.2-sol", "GPT-6.2-S
 let models = FALLBACK;
 let seen = 0; // when the bridge last asked for work
 let woken = 0; // when we last asked GitHub to wake it
+let draws = true; // false: the helper in the Codespace is from before Imagety
 let running = null; // { job, cancel }
 let nextId = Date.now(); // never a number from before a restart
 const jobs = [];
@@ -48,13 +49,14 @@ module.exports = (app, SECRET, chatApp, fresh) => {
     }
   }
 
-  async function message({ text, chat, key, model, effort, history, team, pics }) {
+  async function message({ text, chat, key, model, effort, history, team, pics, draw }) {
     fresh();
     if (!team) chatApp.asked(text, chat, key, undefined, pics); // team mode already showed the message
     const pick = models.find((m) => m.id === model) || models[0];
     const job = {
       id: nextId++, chat, text, at: Date.now(), model: pick.id, effort: pick.efforts.includes(effort) ? effort : pick.effort,
       history: (Array.isArray(history) ? history : []).slice(-8).filter((m) => m && typeof m.content === "string").map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.content.slice(0, 1500) })),
+      ...(draw && { draw: true, pictures: draw }),
     };
     jobs.push(job);
     if (!ready()) chatApp.emit("status", { text: "Waking up Codex...", chat });
@@ -79,8 +81,9 @@ module.exports = (app, SECRET, chatApp, fresh) => {
 
   // The bridge asks here all the time. The answer waits up to 20 seconds for something to do
   app.post(`/agent/${SECRET}/next`, async (req, res) => {
-    const { models: list, running: at } = req.body || {};
+    const { models: list, running: at, draws: can } = req.body || {};
     seen = Date.now();
+    draws = can === true;
     if (Array.isArray(list)) {
       const good = list.filter((m) => m && /^[\w.-]{1,60}$/.test(m.id) && Array.isArray(m.efforts) && m.efforts.length)
         .map((m) => ({ id: m.id, name: String(m.name || m.id).slice(0, 40), efforts: m.efforts.map(String).slice(0, 6), effort: String(m.effort || m.efforts[0]) }));
@@ -101,8 +104,21 @@ module.exports = (app, SECRET, chatApp, fresh) => {
     seen = Date.now();
     if (res.destroyed) return;
     const found = work();
+    if (found && found.job && found.job.draw && !draws) {
+      end(jobs.shift(), "Your Codespace still has the old helper, and it can't draw yet. Stop the Codespace on github.com/codespaces, or wait until it falls asleep. Then try again, and it updates by itself.");
+      return res.json({});
+    }
     if (found && found.job) { running = { job: jobs.shift(), cancel: false }; chatApp.emit("status", { text: "Thinking...", chat: found.job.chat }); }
     res.json(found || {});
+  });
+  // A picture Codex drew
+  const body = require("express").raw({ type: ["image/png", "image/jpeg", "image/webp"], limit: "12mb" });
+  app.post(`/agent/${SECRET}/picture/:job`, body, (req, res) => {
+    seen = Date.now();
+    if (!running || running.job.id !== Number(req.params.job) || running.cancel) return res.json({ ok: false });
+    if (!Buffer.isBuffer(req.body) || req.body.length < 100) return res.sendStatus(400);
+    chatApp.drawn(running.job.chat, { type: req.get("content-type").split(";")[0], data: req.body });
+    res.json({ ok: true });
   });
   app.post(`/agent/${SECRET}/event`, (req, res) => {
     const { job, kind, text } = req.body || {};
