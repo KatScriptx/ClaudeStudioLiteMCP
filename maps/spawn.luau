@@ -241,58 +241,27 @@ do
 	-- the pool, with a wooden rim that has posts and a lighter top
 	box(x - 14, 20.4, z, 30, 0.8, 30, C.water, true, true)
 	for _ = 1, 9 do box(x - rng:NextNumber(4, 26), 20.86, z + rng:NextNumber(-12, 12), even(2, 6), 0.12, 0.8, C.waterL, true, true) end
-	for _, t in {{x - 14, z - 16, 34, 3}, {x - 14, z + 16, 34, 3}, {x - 30, z, 3, 35}} do
-		box(t[1], 20.7, t[2], t[3] + 1.4, 1.4, t[4] + 1.4, C.slateD) box(t[1], 22, t[2], t[3], 1.6, t[4], C.wood) box(t[1], 23.1, t[2], t[3] + 0.8, 0.7, t[4] + 0.8, C.woodL)
-		for q = -4, 4 do
-			local long = t[3] > t[4]
-			box(t[1] + (long and q * 3.8 or 0), 21.9, t[2] + (long and 0 or q * 3.8), long and 1 or t[3] + 1, 2, long and t[4] + 1 or 1, q % 3 == 0 and C.grassD or C.woodD, true)
-		end
-	end
 	for _, t in {{x - 30, z - 16}, {x - 30, z + 16}} do box(t[1], 22.4, t[2], 4.6, 5, 4.6, C.slate) box(t[1], 25.2, t[2], 5.4, 0.8, 5.4, C.slateL) lantern(CFrame.new(t[1], 27.2, t[2]), true) end
 	for _, t in {{-24, -9}, {-26, 8}, {-22, 11}} do part(Vector3.new(3, 0.4, 2.6), CFrame.new(x + t[1], 21, z + t[2]) * CFrame.Angles(0, rad(25 * t[1]), 0), C.leaf, true) part(Vector3.new(1.1, 0.8, 1.1), CFrame.new(x + t[1], 21.6, z + t[2]) * CFrame.Angles(0, rad(45), 0), C.pinkL, true) end
-	-- the wheel turns around the X axis. It is its own model, so it can spin later
-	local home = into
-	local wheel = Instance.new("Model") wheel.Name = "Wheel" wheel.Parent = home into = wheel
-	local center = CFrame.new(x - 16, 35, z)
-	local axle = part(Vector3.new(15, 2, 2), center, C.woodD) wheel.PrimaryPart = axle
-	local R, N = 11.5, 16
-	for i = 0, N - 1 do
-		local spin = center * CFrame.Angles(math.pi * 2 * i / N, 0, 0)
-		for _, t in {-1, 1} do
-			part(Vector3.new(1.4, 2.2, 4.5), spin * CFrame.new(t * 3.4, R, 0), i % 2 == 0 and C.woodL or C.path)
-			part(Vector3.new(1.9, 2.9, 1.3), spin * CFrame.Angles(math.pi / N, 0, 0) * CFrame.new(t * 3.4, R - 0.1, 0), C.wood, true)
-			part(Vector3.new(0.5, 0.8, 0.8), spin * CFrame.new(t * 4.3, R, 0), C.gold, true, true)
-			if i % 2 == 0 then
-				part(Vector3.new(1.1, R - 2, 1.5), spin * CFrame.new(t * 3.4, R / 2 + 0.4, 0), C.woodL)
-				part(Vector3.new(1.5, 1.2, 2.2), spin * CFrame.new(t * 3.4, R - 2.4, 0), C.woodD, true)
-				part(Vector3.new(0.9, 0.9, 4.6), spin * CFrame.Angles(math.pi / 8, 0, 0) * CFrame.new(t * 3.4, 6, 0), C.wood, true)
+	-- The waterwheel, its frame, the pool rim and the channel are Blender models with studs. Code: maps/wheel.py
+	-- Roblox turns uploads around, so they are turned back. The wheel is its own model and turns around the X axis
+	local home, cy = into, 49.6
+	for name, id in {Wheel = 134344951408304, WheelStand = 99647008749180} do
+		local model = game:GetObjects("rbxassetid://" .. id)[1]
+		model.Name = name
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
+				d.CFrame = O * CFrame.new(x - 16, 35, z) * CFrame.Angles(0, math.pi, 0) * d.CFrame
 			end
 		end
-		part(Vector3.new(6, 3.4, 0.7), spin * CFrame.new(0, R + 0.4, 0) * CFrame.Angles(rad(18), 0, 0), i % 2 == 0 and C.woodL or C.wood, true)
+		if name == "Wheel" then model.WorldPivot = O * CFrame.new(x - 16, 35, z) end
+		model.Parent = home
 	end
-	for _, t in {-1, 1} do
-		part(Vector3.new(1.8, 5, 5), center * CFrame.new(t * 3.5, 0, 0), C.woodD) part(Vector3.new(1.8, 5, 5), center * CFrame.new(t * 3.6, 0, 0) * CFrame.Angles(rad(45), 0, 0), C.wood)
-	end
-	into = home
-	-- what holds it: a leaning frame on both sides, with feet and braces
-	for _, t in {-1, 1} do
-		local px = x - 16 + t * 6.6
-		for _, q in {-1, 1} do
-			between(Vector3.new(px, 21, z + q * 8), Vector3.new(px, 36.6, z + q * 0.6), 1.8, 1.8, C.wood)
-			box(px, 21.6, z + q * 8.4, 4, 3, 4, C.slateD) box(px, 23.3, z + q * 8.2, 3, 0.8, 3, C.slateL, true)
-			box(px + t * 1.1, 28.4, z + q * 4.6, 0.5, 0.9, 0.9, C.gold, true, true)
-		end
-		box(px, 27.2, z, 1.4, 1.4, 12.5, C.woodD) box(px, 35, z, 2.6, 3.4, 3.4, C.woodD) box(px, 37.1, z, 3.2, 0.8, 4.2, C.woodL)
-		part(Vector3.new(0.8, 3, 3), CFrame.new(px + t * 1.6, 35, z) * CFrame.Angles(rad(45), 0, 0), C.gold, true) part(Vector3.new(0.7, 1.4, 1.4), CFrame.new(px + t * 2.1, 35, z) * CFrame.Angles(rad(45), 0, 0), C.woodL, true)
-	end
-	-- the wooden channel that brings water from the cliff
-	local cy = 49.6
-	box(x - 9.5, cy, z, 17, 0.9, 5, C.wood) box(x - 9.5, cy + 0.8, z, 17.4, 0.8, 3, C.water, true, true)
-	for _, t in {-1, 1} do
-		box(x - 9.5, cy + 1.1, z + t * 2.3, 17, 1.8, 0.8, C.woodL)
-		for q = 0, 4 do box(x - 2.5 - q * 3.6, cy + 0.6, z + t * 2.8, 0.9, 2.8, 0.7, C.woodD, true) end
-		between(Vector3.new(x - 2, 40, z + t * 1.8), Vector3.new(x - 11, cy - 0.4, z + t * 1.8), 1.1, 1.1, C.woodD, true)
-	end
+	-- simple invisible walls, so players don't walk through
+	for _, t in {{x - 14, z - 16, 33, 4}, {x - 14, z + 16, 33, 4}, {x - 30, z, 4, 33}} do box(t[1], 22.2, t[2], t[3], 4.4, t[4], C.wood, false, true).Transparency = 1 end
+	box(x - 16, 34, z, 15, 26, 19, C.wood, false, true).Transparency = 1
+	box(x - 9.5, cy + 0.8, z, 17.4, 0.8, 3.6, C.water, true, true)
 	for _, t in {-0.9, 0.9} do box(x - 18.4, cy - 0.8, z + t, 1, 3, 1.6, t < 0 and C.water or C.waterL, true, true) end
 	for q = 0, 6 do part(Vector3.new(1.6, 1, 1.6), CFrame.new(x - 16 + rng:NextNumber(-3, 3), 21.2, z + rng:NextNumber(-5, 5)) * CFrame.Angles(0, rad(q * 40), 0), C.foam, true, true) end
 	for _, t in {{-32.6, -12}, {-33, 3}, {-32.6, 12}} do plant(x + t[1], 20, z + t[2], 1, pick({C.pink, C.orange})) end
