@@ -230,7 +230,7 @@ ${code}]${eq}]
 const app = express();
 app.use((req, res, next) => (req.path === "/api/translate-plugin" ? next() : express.json({ limit: "1mb" })(req, res, next)));
 // The first real request gets the saved chats. Not the health check: then the server from before the update is still working
-app.use((req, res, next) => (req.path === "/" ? next() : chatApp.ready().then(() => next(), next)));
+app.use((req, res, next) => (["/", "/plugin"].includes(req.path) ? next() : chatApp.ready().then(() => next(), next)));
 require("./engine")(app);
 require("./bootstrap")(app); // CLAUDE LITE loader endpoint
 require("./prompty")(app, SECRET); // Prompty: the website tab and the plugin button
@@ -361,4 +361,7 @@ require("./addon")(app, SECRET); // Add-ons converter
 // Render says goodbye before a restart: save what isn't saved yet
 process.on("SIGTERM", () => Promise.race([chatApp.flush(), new Promise((r) => setTimeout(r, 8000))]).finally(() => process.exit(0)));
 app.get("/", (req, res) => res.send("OK"));
+// The whole plugin, for the small loader in RuStudio. It is open source and has no secret in it.
+// It is the same file as src/assets/rustudio-plugin.luau in claude-lite-console: change both
+app.get("/plugin", (req, res) => res.type("text/plain").set("Cache-Control", "no-store").sendFile(require("path").join(__dirname, "plugin.luau")));
 app.listen(process.env.PORT || 3000, () => console.log("Running"));
