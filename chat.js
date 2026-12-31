@@ -24,8 +24,10 @@ function emit(kind, data = {}) {
   const event = { id: newId(), kind, chat, at: Date.now(), ...data };
   const job = jobs.get(event.chat);
   if (job) { job.at = event.at; if (kind === "ai") job.words = event.text; }
+  if (kind === "status" && event.chat === "plugin" && drawing.has("plugin")) desk.status = event.text;
   if (listener && listener(event)) return event;
   const art = event.who === "Codex" || !event.who ? drawing.get(event.chat) : null;
+  if (art && event.chat === "plugin") { if (kind === "ai") desk.words = event.text; if (kind === "done") Object.assign(desk, { busy: false, problem: art.count ? "" : desk.words || "No picture came out. Check your ChatGPT limit." }); }
   if (art && kind === "ai") art.said = true;
   if (art && kind === "done") {
     drawing.delete(event.chat);
@@ -91,7 +93,82 @@ function drawn(where, picture) {
   saved.putPicture(id, picture);
   keepNewest();
   emit("picture", { chat: where, who: "Codex", picture: id, ...(drawing.has(where) && { design: drawing.get(where).kind }) });
-  if (drawing.has(where)) drawing.get(where).count++;
+  if (!drawing.has(where)) return;
+  drawing.get(where).count++;
+  if (where === "plugin") { desk.pictures.push({ id, kind: drawing.get(where).kind }); if (desk.pictures.length > 6) desk.pictures.shift(); }
+}
+
+// Starts a drawing. pics: numbers of pictures that are in memory
+const desk = { busy: false, status: "", problem: "", pictures: [] }; // what the plugin's Imagety page shows
+function draw(codex, { sheet, text, note, pics, where, key, model, effort }) {
+  towards.set(where, "Codex");
+  asked(text || "(picture)", where, key, "Imagety", pics);
+  const mine = pics.map((id) => ({ type: pictures.get(id).type, data: pictures.get(id).data.toString("base64") }));
+  const style = sheet ? [] : imagety.style(text);
+  drawing.set(where, { kind: sheet ? "sheet" : "idea", count: 0 });
+  if (where === "plugin") Object.assign(desk, { busy: true, problem: "", words: "" });
+  emit("status", { chat: where, text: sheet ? "Drawing the full sheet, a minute or two..." : "Drawing ideas, a minute or two..." });
+  codex.message({ text: sheet ? imagety.prompts.sheet(String(note || "").slice(0, 2000)) : imagety.prompts.ideas(text, mine.length, style.length), chat: where, model, effort, history: [], team: true, draw: [...mine, ...style] })
+    .catch((e) => console.error("Imagety:", e.message));
+}
+// The plugin can't open a PNG, so it gets a small copy as plain red, green, blue
+async function pixels(id, size) {
+  const p = pictures.get(id) || await saved.getPicture(id);
+  if (!p) return null;
+  const { Resvg } = require("@resvg/resvg-js");
+  const href = `data:${p.type};base64,${p.data.toString("base64")}`;
+  const [w, h] = measure(p.data) || [3, 2];
+  const k = size / Math.max(w, h), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+  const out = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}"><rect width="100%" height="100%" fill="#fff"/><image width="${W}" height="${H}" preserveAspectRatio="none" xlink:href="${href}"/></svg>`).render();
+  const rgb = Buffer.alloc(out.width * out.height * 3), from = out.pixels;
+  for (let i = 0, j = 0; j < rgb.length; i += 4) { rgb[j++] = from[i]; rgb[j++] = from[i + 1]; rgb[j++] = from[i + 2]; }
+  return `${out.width} ${out.height}\n${rgb.toString("base64")}`;
+}
+// Width and height of a PNG, JPEG or WebP
+function measure(b) {
+  if (b.subarray(0, 4).toString("hex") === "89504e47") return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i + 9 < b.length;) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+      i += m === 0xff ? 1 : 2 + (m >= 0xd0 && m <= 0xd9 ? 0 : b.readUInt16BE(i + 2));
+    }
+  }
+  if (b.subarray(12, 16).toString() === "VP8X") return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+  return null;
+}
+// Imagety in the plugin. It uses the SECRET link, like everything else there
+function pluginDraw(app, SECRET, codex, take) {
+  const load = async (id) => {
+    if (!/^[0-9a-f-]{36}$/.test(String(id || ""))) return false;
+    if (!pictures.has(id)) { const p = await saved.getPicture(id); if (!p) return false; pictures.set(id, p); keepNewest(); }
+    return true;
+  };
+  app.post(`/imagety/${SECRET}`, async (req, res) => {
+    const { step, picture, model, wake } = req.body || {};
+    const text = String((req.body || {}).text || "").trim().slice(0, 4000);
+    if (step === "stop") { drawing.delete("plugin"); codex.stop("plugin"); desk.busy = false; return res.json({ ok: true }); }
+    const has = await load(picture);
+    if (picture && !has) return res.json({ error: "That picture is gone. Draw a new one." });
+    if (step === "build") {
+      if (!has) return res.json({ error: "Pick a picture first" });
+      const { images } = attach("plugin", [picture], model === "gemini" ? "gemini" : "claude");
+      return res.json({ ok: true, answer: take({ text: "Build this design\n\n" + imagety.BUILD, model: model === "gemini" ? "gemini" : model === "opus" ? "opus" : "sonnet", wake, images }, { where: "plugin", pics: [picture] }) });
+    }
+    if (desk.busy && drawing.has("plugin")) return res.json({ error: "Still drawing. Wait or tap Stop first." });
+    if (step === "sheet" ? !has : !text) return res.json({ error: step === "sheet" ? "Pick a picture first" : "Type your idea first" });
+    draw(codex, { sheet: step === "sheet", text: step === "sheet" ? "Make the full sheet of this one" : text, note: step === "sheet" ? text : "", pics: has ? [picture] : [], where: "plugin" });
+    res.json({ ok: true });
+  });
+  app.get(`/imagety/${SECRET}`, (req, res) => res.json({ busy: desk.busy && drawing.has("plugin"), status: desk.status, problem: desk.problem, words: desk.words || "", pictures: desk.pictures }));
+  app.get(`/imagety/${SECRET}/:id`, async (req, res) => {
+    try {
+      const out = /^[0-9a-f-]{36}$/.test(req.params.id) && await pixels(req.params.id, 512);
+      if (!out) return res.status(404).send("gone");
+      res.type("text/plain").send(out);
+    } catch (e) { console.error("Imagety picture:", e.message); res.status(500).send("broken"); }
+  });
 }
 
 // Pictures the user sent: chat -> { ids, age: messages since then, looked: who -> how often }
@@ -272,16 +349,8 @@ function routes(app, take, playing, codex, team, undo, health) {
     towards.set(where, model === "team" ? { codex: "Codex", gemini: "Gemini" }[(req.body.team || {}).builder] || "Claude" : { codex: "Codex", imagety: "Codex", gemini: "Gemini" }[model] || "Claude");
     if (model === "imagety") {
       if (stopping) { drawing.delete(where); codex.stop(where); return res.json({ ok: true }); }
-      const sheet = req.body.design === "sheet";
-      if (sheet && !pics.length) return res.status(400).json({ error: "Pick a picture first" });
-      towards.set(where, "Codex");
-      asked(typed || "(picture)", where, own, "Imagety", pics);
-      const mine = pics.map((id) => ({ type: pictures.get(id).type, data: pictures.get(id).data.toString("base64") }));
-      const style = sheet ? [] : imagety.style(typed);
-      drawing.set(where, { kind: sheet ? "sheet" : "idea", count: 0 });
-      emit("status", { chat: where, text: sheet ? "Drawing the full sheet, a minute or two..." : "Drawing ideas, a minute or two..." });
-      codex.message({ text: sheet ? imagety.prompts.sheet(String(req.body.note || "").slice(0, 2000)) : imagety.prompts.ideas(typed, mine.length, style.length), chat: where, model: modelId, effort, history: [], team: true, draw: [...mine, ...style] })
-        .catch((e) => console.error("Imagety:", e.message));
+      if (req.body.design === "sheet" && !pics.length) return res.status(400).json({ error: "Pick a picture first" });
+      draw(codex, { sheet: req.body.design === "sheet", text: typed, note: req.body.note, pics, where, key: own, model: modelId, effort });
       return res.json({ ok: true });
     }
     if (model === "team") {
@@ -376,4 +445,4 @@ const restart = () => (ready = ready || (async () => {
   }, Number(process.env.LATE || 100000)).unref();
 })());
 
-module.exports = { ready: restart, flush: saved.flush, saving: saved.state, listen: (heard, no) => { listener = heard; refuse = no; }, changed, drawn, gameError, sentPictures, emit, follow, said, asked, reaches, routes };
+module.exports = { ready: restart, flush: saved.flush, saving: saved.state, listen: (heard, no) => { listener = heard; refuse = no; }, changed, drawn, pluginDraw, gameError, sentPictures, emit, follow, said, asked, reaches, routes };

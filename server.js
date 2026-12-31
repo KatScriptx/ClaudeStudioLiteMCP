@@ -345,6 +345,7 @@ chatApp.listen(team.heard, team.refuse);
 // The Undo button works after Stop too
 const undo = (from, to) => require("./undo")(async (code) => (await send("run", code, "You", true)).content[0].text, from, to);
 chatApp.routes(app, takeMessage, playing, codex, team, undo, health);
+chatApp.pluginDraw(app, SECRET, codex, takeMessage);
 
 app.post(`/error/${SECRET}`, (req, res) => { chatApp.gameError(req.body || {}); res.sendStatus(200); });
 app.post(`/result/${SECRET}`, (req, res) => {
