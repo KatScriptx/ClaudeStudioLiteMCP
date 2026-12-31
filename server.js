@@ -158,7 +158,7 @@ function buildServer(connection = { open: true, who: "Gemini" }) {
     { code: z.string().max(20000) }, previewBlender);
   server.tool("run_blender",
     "Run Blender Python (bpy) and insert the result into the game. The scene starts empty and bpy is already imported. " +
-    "Just create meshes: export is automatic. 1 unit = 1 stud, Z is up. Colors and materials are not kept in the game. Returns pictures of the model.",
+    "Just create meshes: export is automatic. 1 unit = 1 stud, Z is up. In the uploaded model, an object named like rim_134_82_48 gets that color, and one named like rim_stud_134_82_48 or rim_woodstud_134_82_48 also gets Roblox studs or studded wood from its UVs (1 UV unit = 1 stud). Returns pictures of the model.",
     { name: z.string(), code: z.string().max(20000), upload: z.boolean().optional().describe("Upload to Roblox as a Model, default true") }, runBlender);
   require("./look").tool(server, send);
   require("./engine").tools(server);
