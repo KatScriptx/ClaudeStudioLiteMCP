@@ -3,7 +3,9 @@
 // Render setting: WAKE_TOKEN, a GitHub token that may only start the "Wake Paseo" workflow (Actions: read and write).
 const REPO = process.env.WAKE_REPO || "KatScriptx/claude-ipad";
 const TOKEN = (process.env.WAKE_TOKEN || "").trim();
-const FALLBACK = [{ id: "gpt-6.3-astra", name: "GPT-6.3 Astra", efforts: ["low", "medium", "high"], effort: "low" }];
+// Shown until the bridge has sent the real list
+const FALLBACK = [["gpt-6.3-astra", "GPT-6.3-Astra"], ["gpt-6.2-sol", "GPT-6.2-Sol"], ["gpt-6.2-astra", "GPT-6.2-Astra"], ["gpt-6.1-terra", "GPT-6.1 Terra"], ["gpt-6.1-sol", "GPT-6.1-Sol"], ["gpt-6-astra", "GPT-6-Astra"]]
+  .map(([id, name]) => ({ id, name, efforts: ["low", "medium", "high", "xhigh"], effort: "low" }));
 
 let models = FALLBACK;
 let seen = 0; // when the bridge last asked for work
