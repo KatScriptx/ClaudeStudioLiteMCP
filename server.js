@@ -356,6 +356,7 @@ app.post(`/result/${SECRET}`, (req, res) => {
 });
 
 require("./look").routes(app, SECRET); // pictures for see_game
+require("./icons")(app); // app search for glass.html
 require("./addon")(app, SECRET); // Add-ons converter
 // Render says goodbye before a restart: save what isn't saved yet
 process.on("SIGTERM", () => Promise.race([chatApp.flush(), new Promise((r) => setTimeout(r, 8000))]).finally(() => process.exit(0)));
