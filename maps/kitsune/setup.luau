@@ -27,6 +27,7 @@ pet.PrimaryPart = root
 pet:SetAttribute("Rig", "Kitsune") pet:SetAttribute("Stroll", true)
 pet.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 pet:PivotTo(CFrame.new(47, 20, -45))
+root.CFrame = CFrame.new(47, 20, -45) -- RuStudio leaves it behind
 local function script(class, name, parent, file)
 	local source = HttpGet(base .. file)
 	assert(#source > 1000 and not source:find("^404"), "no " .. file)

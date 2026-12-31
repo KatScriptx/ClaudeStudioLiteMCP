@@ -40,7 +40,7 @@ function Rig:pose(at, t, walk, step, howl)
 	a.Collar = {-breath * 0.8 - howl * 3, 0, 0}
 	a.Charm = {-sin(t * 1.7 - 0.6) * 2 * still + sin(step * 2 - 0.8) * 9 * walk - howl * 16, 0, sin(t * 1.2) * 2 + sin(step - 0.8) * 6 * walk}
 	a.Head = {-breath * 0.8 * still + howl * 30, look * 15 * still * (1 - howl), look * 4 * still}
-	a.Jaw = {-max(0, sin(t * 0.8)) * 2 - howl * 20, 0, 0}
+	a.Jaw = {-max(0, sin(t * 0.8)) * 2 - howl * 30, 0, 0}
 	local flick = max(0, sin(t * 0.9) - 0.93) * 14 * sin(t * 22) -- now and then an ear twitches
 	a.EarL = {howl * 16 + walk * 7 + sin(t * 1.3) * 2, 0, flick * 9}
 	a.EarR = {howl * 16 + walk * 7 + sin(t * 1.3 + 1) * 2, 0, max(0, sin(t * 0.7 + 2) - 0.93) * -126 * sin(t * 22)}
