@@ -17,7 +17,8 @@ function emit(kind, data = {}) {
   for (const wake of [...waiters]) wake();
   return event;
 }
-const watching = () => waiters.size > 0 || Date.now() - lastLook < 10000;
+// Will the app show it? Replies are kept, so it also counts when the app is in the background
+const reaches = () => !["other", "plugin"].includes(chat) || waiters.size > 0 || Date.now() - lastLook < 600000;
 
 // What a tool call looks like in the chat
 const last = (path) => String(path || "").split("/").filter(Boolean).pop();
@@ -113,4 +114,4 @@ function routes(app, take, playing) {
   }));
 }
 
-module.exports = { emit, follow, said, asked, watching, routes };
+module.exports = { emit, follow, said, asked, reaches, routes };

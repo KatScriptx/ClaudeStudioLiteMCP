@@ -63,7 +63,7 @@ const playing = () => Date.now() - lastSeen <= 10000; // is the plugin there?
 function send(command, name, who = "Claude") {
   if (command === "say") chatApp.said(name, who);
   else if (isStopped()) return stopNotice();
-  if (!playing()) return reply(command === "say" && chatApp.watching() ? "Shown in the chat app. RuStudio isn't open" : "The loader script is not connected.");
+  if (!playing()) return reply(command === "say" && chatApp.reaches() ? "Sent to the chat app, don't send it again. RuStudio isn't open, so it isn't in the plugin" : "The loader script is not connected.");
   const id = nextId++;
   queue.push({ id, command, name });
   return new Promise((resolve) => {
