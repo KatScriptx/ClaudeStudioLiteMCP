@@ -24,7 +24,7 @@ function style(text) {
 
 const LOOK = `If the user asks for another style, or sends a picture of a style they want, that style wins over the look below and over the vault pictures: its shapes, colors, mood and glowing parts. Keep it something that can really be built from simple 3D pieces, and make your own design, not a copy of the picture.
 The usual look: a Roblox stud voxel build that can really be made. Big simple blocks in clear layers, slightly rounded edges, flat square studs on the surfaces, 6 to 8 colors. No realism, no tiny random detail, no text except a short sign if it needs one.
-The camera and light: plain light gray background, soft even light. No blur, no fog, no dramatic light. If the user wants glow, never color a whole part in one flat neon color. Build it up in 3 clear steps along each piece: dark at the base, a rich middle color, and the brightest color only on the thin tips and edges. Most of the design stays dark, so the tips stand out. No haze around it.`;
+The camera and light: plain light gray background, soft even light. It should look like a picture of a real 3D model in a game: flat colored faces with hard edges, light and dark only from the angle of each face. Not a cartoon, not a painting: no smooth color fades, no airbrush, no drawn outlines. No blur, no fog, no dramatic light. If the user wants glow, never color a whole part in one flat neon color. Build it up in 3 clear steps along each piece: dark at the base, a rich middle color, and the brightest color only on the thin tips and edges. Every step is its own flat color with a sharp, angled border. Most of the design stays dark, so the tips stand out. No haze around it.`;
 const START = "[Imagety] You are the designer. You only draw pictures now: use your built-in image generation tool, one call for each picture. Don't use the game tools, don't write code, don't look for files and don't save or copy the pictures, the app picks them up by itself.";
 const quote = (text) => `"""\n${text}\n"""`;
 const prompts = {
@@ -32,7 +32,7 @@ const prompts = {
 The user wants to see a design for their Roblox game:
 ${quote(text)}
 ${own ? `The first ${own} attached picture(s) are from the user, for this design. ` : ""}${vault ? `The ${own ? "other" : "attached"} ${vault} show the user's own style: match their blocks, studs and colors, but don't copy the things in them.` : ""}
-If this is a change to a picture you made earlier in this chat, make that picture again with only that change: one picture. If it is something new, make 2 different ideas: two separate pictures, not one split in two.
+If this is a change to a picture you made earlier in this chat, make that picture again with only that change: one picture. If pictures from the user are attached, the first one is the picture to change, never another one from this chat; the others only show the style. Keep its pose, the direction it looks, the camera and everything they didn't mention. If it is something new, make 2 different ideas: two separate pictures, not one split in two.
 Each picture shows the whole thing once, big, from a front corner, a little from above. For a map or area: one wide view with one main thing, paths to it and some empty space. For a menu or window: the screen from the front, in the style of the attached screens.
 ${LOOK}
 Make it your own design, not a copy of a known game or character.
