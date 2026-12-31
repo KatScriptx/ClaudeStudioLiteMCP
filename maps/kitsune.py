@@ -125,21 +125,24 @@ loft("Charm", "silverD", [disc(.3, .07), disc(.36, 0), disc(.29, -.08)]); loft("
 
 # ---- tails: 9, each a base, a middle and a tip
 ROOT = V((0, 3.2, 3.85))
-TAILS = [(0, 2.5, 5.7)] + [(s * x, y, z) for s in (1, -1) for x, y, z in ((2.75, 3.1, 4.95), (4.35, 3.7, 3.6), (5.0, 4.3, 1.75), (4.6, 4.7, -.3))]
-PROF = [(0, .1), (.14, .17), (.27, .32), (.38, .52), (.5, .74), (.6, .78), (.7, .68), (.83, .4), (.93, .15), (1, 0)]
+JOINTS = {}
+TAILS = [(0, 2.5, 5.7)] + [(s * x, y, z) for s in (1, -1) for x, y, z in ((2.5, 3.0, 5.1), (4.1, 3.5, 3.95), (4.85, 4.0, 2.15), (4.6, 4.3, -.05))]
+PROF = [(0, .1), (.14, .19), (.27, .38), (.38, .6), (.49, .8), (.6, .83), (.7, .74), (.8, .54), (.89, .3), (.95, .14), (1, 0)]
 for i, e in enumerate(TAILS):
     e = V(e); s = 1 if e.x > 0 else -1; ang = V((e.x, 0, e.z)).normalized(); side0 = V((ang.z, 0, -ang.x)) # to the right of the way it points
     a = ROOT + V((ang.x * .2, 0, ang.z * .2)); c = ROOT + e
     # hangs through a little and the tip turns up
     low = V((ang.z * s, 0, -abs(ang.x))) if i else V((0, .5, -.2))
-    b1 = ROOT + V((e.x * .36, e.y * .5, e.z * .36)) + low * .5; b2 = ROOT + V((e.x * .84, e.y * .95, e.z * .8)) + low * 1.15
+    b1 = ROOT + V((e.x * .32, e.y * .5, e.z * .3)) + low * [.5, -.1, .4, .6, .6][(i - 1) % 4 + 1 if i else 0]; b2 = ROOT + V((e.x * .86, e.y * 1.05, e.z * .72)) + low * [1.6, .1, 1.05, 1.6, 1.75][(i - 1) % 4 + 1 if i else 0]
     def cur(t): return a * (1 - t) ** 3 + b1 * 3 * t * (1 - t) ** 2 + b2 * 3 * t * t * (1 - t) + c * t ** 3
     def ringat(t, w, jag=0):
         p = cur(t); d = (cur(min(1, t + .03)) - cur(max(0, t - .03))).normalized(); n = V((0, 1, .25)); u = d.cross(n).normalized(); v = u.cross(d).normalized()
         return [p + u * cos(2 * pi * k / 6) * w * .86 + v * sin(2 * pi * k / 6) * w * .72 + d * jag * (1 if k in (1, 2, 4, 5) else -1) for k in range(6)]
-    R = [ringat(t, w, .13 if t == .6 else .04 if t == .93 else 0) for t, w in PROF]; g = "Tail%d" % (i + 1)
-    loft(g + "Base", "mid", R[:4]); loft(g + "Mid", "mid", R[3:6]); loft(g + "Tip", "violet", R[5:9], (True, False)); loft(g + "Tip", "teal", R[8:], (False, False))
+    R = [ringat(t, w, .13 if t == .6 else .04 if t == .95 else 0) for t, w in PROF]; g = "Tail%d" % (i + 1)
+    JOINTS.update({g + "Base": ROOT, g + "Mid": cur(.38), g + "Tip": cur(.6)})
+    loft(g + "Base", "mid", R[:4]); loft(g + "Mid", "mid", R[3:6]); loft(g + "Tip", "violet", R[5:10], (True, False)); loft(g + "Tip", "teal", R[9:], (False, False))
 
+if "OUT" in globals(): OUT.update(JOINTS); OUT["ys"] = [v[1] for (g, t), (vs, f) in mesh.items() if g == "Body" for v in vs]
 SCALE = globals().get("SCALE", 1)
 for (group, tone), (vs, fs) in mesh.items():
     if PART and group not in PART: continue
