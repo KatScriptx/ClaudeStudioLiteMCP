@@ -95,7 +95,11 @@ function drawn(where, picture) {
   emit("picture", { chat: where, who: "Codex", picture: id, ...(drawing.has(where) && { design: drawing.get(where).kind }) });
   if (!drawing.has(where)) return;
   drawing.get(where).count++;
-  if (where === "plugin") { desk.pictures.push({ id, kind: drawing.get(where).kind }); if (desk.pictures.length > 6) desk.pictures.shift(); }
+  // The plugin shows the newest drawings, also the ones from the chat app. A new idea replaces the old ones, a change or a sheet is added
+  const art = drawing.get(where);
+  if (art.fresh && art.count === 1) desk.pictures = [];
+  desk.pictures.push({ id, kind: art.kind });
+  if (desk.pictures.length > 6) desk.pictures.shift();
 }
 
 // Starts a drawing. pics: numbers of pictures that are in memory
@@ -105,7 +109,7 @@ function draw(codex, { sheet, text, note, pics, where, key, model, effort }) {
   asked(text || "(picture)", where, key, "Imagety", pics);
   const mine = pics.map((id) => ({ type: pictures.get(id).type, data: pictures.get(id).data.toString("base64") }));
   const style = sheet ? [] : imagety.style(text);
-  drawing.set(where, { kind: sheet ? "sheet" : "idea", count: 0 });
+  drawing.set(where, { kind: sheet ? "sheet" : "idea", count: 0, fresh: !sheet && !pics.some((id) => desk.pictures.some((p) => p.id === id)) });
   if (where === "plugin") Object.assign(desk, { busy: true, problem: "", words: "" });
   emit("status", { chat: where, text: sheet ? "Drawing the full sheet, a minute or two..." : "Drawing ideas, a minute or two..." });
   codex.message({ text: sheet ? imagety.prompts.sheet(String(note || "").slice(0, 2000)) : imagety.prompts.ideas(text, mine.length, style.length), chat: where, model, effort, history: [], team: true, draw: [...mine, ...style] })
@@ -417,6 +421,7 @@ const restart = () => (ready = ready || (async () => {
   const all = [...saved.chats].flatMap(([id, c]) => c.events.filter((e) => e.kind !== "item").map((e) => ({ ...e, chat: id }))).sort((a, b) => a.id - b.id);
   lastId = Math.max(lastId, ...[...saved.chats.values()].map((c) => (c.events.length ? c.events[c.events.length - 1].id : 0)));
   events.unshift(...all.slice(-600));
+  desk.pictures = all.filter((e) => e.kind === "picture" && e.design).slice(-2).map((e) => ({ id: e.picture, kind: e.design }));
   forgotten = all.length > 600 ? all[all.length - 601].id : 0;
   const open = [];
   for (const [id, c] of saved.chats) {
