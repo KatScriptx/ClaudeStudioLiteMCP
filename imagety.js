@@ -27,25 +27,44 @@ The usual look: a Roblox stud voxel build that can really be made. Big simple bl
 The camera and light: plain light gray background, soft even light. It should look like a picture of a real 3D model in a game: flat colored faces with hard edges, light and dark only from the angle of each face. Not a cartoon, not a painting: no smooth color fades, no airbrush, no drawn outlines. No blur, no fog, no dramatic light. If the user wants glow, never color a whole part in one flat neon color. Build it up in 3 clear steps along each piece: dark at the base, a rich middle color, and the brightest color only on the thin tips and edges. Every step is its own flat color with a sharp, angled border. Most of the design stays dark, so the tips stand out. No haze around it.`;
 const START = "[Imagety] You are the designer. You only draw pictures now: use your built-in image generation tool, one call for each picture. Don't use the game tools, don't write code, don't look for files and don't save or copy the pictures, the app picks them up by itself.";
 const quote = (text) => `"""\n${text}\n"""`;
+// The big view: living things look straight at you, buildings are easier to read from a corner
+const BIG = "A pet, creature or character faces straight to the front: chest, head and eyes point at the viewer, both sides look the same width, never turned to the left or right. A building, prop or vehicle is shown from a front corner, a little from above.";
+const LAYOUT = `One single wide picture (landscape) with everything on it, on one plain light gray background, clear empty space between the views, no frames, no labels, no words:
+- left half: the big view. ${BIG}
+- right half, top: front, side and back next to each other, flat and straight, standing on the same line and at the same scale. A plain blocky Roblox-size character stands next to the front view, to show the size.
+- right half, bottom: one close-up of the part with the most detail, for example a single feather or wing, and a row of the 6 to 8 colors as plain squares.
+It is the same design in every view: same parts, same number of each, same style, same colors.
+For a map or area instead: the wide view big, a simple map from above, and close-ups of 3 main things. For a menu or window instead: the screen from the front big, a button and a card up close, and the colors.`;
+const about = (own, vault, change) => [
+  change && "The first attached picture is the one to change. Change that one, never another picture from this chat.",
+  own > (change ? 1 : 0) && `${change ? "The next" : "The first"} ${own - (change ? 1 : 0)} attached picture(s) are from the user, to show the style or things they mean.`,
+  vault && `The last ${vault} attached show the user's own style: match their blocks, studs and colors, but don't copy the things in them.`,
+].filter(Boolean).join(" ");
 const prompts = {
-  ideas: (text, own, vault) => `${START}
-The user wants to see a design for their Roblox game:
+  // One picture with every side. This is the normal way
+  draw: (text, own, vault, change) => `${START}
+The user wants to ${change ? "change a design" : "see a design"} for their Roblox game:
 ${quote(text)}
-${own ? `The first ${own} attached picture(s) are from the user, for this design. ` : ""}${vault ? `The ${own ? "other" : "attached"} ${vault} show the user's own style: match their blocks, studs and colors, but don't copy the things in them.` : ""}
-If this is a change to a picture you made earlier in this chat, make that picture again with only that change: one picture. If pictures from the user are attached, the first one is the picture to change, never another one from this chat; the others only show the style. Keep its pose, the direction it looks, the camera and everything they didn't mention. If it is something new, make 2 different ideas: two separate pictures, not one split in two.
-Each picture shows the whole thing once, big, from a front corner, a little from above. For a map or area: one wide view with one main thing, paths to it and some empty space. For a menu or window: the screen from the front, in the style of the attached screens.
+${about(own, vault, change)}
+${change ? "Draw it again with only that change and keep everything else they didn't mention. If the picture shows only one view, make the full sheet of it now." : "If this only changes a picture you made earlier in this chat, draw that one again with only that change."}
+Make exactly one picture:
+${LAYOUT}
+${LOOK}
+Make it your own design, not a copy of a known game or character.
+End with one short, simple sentence.`,
+  // Two quick ideas, for when the user doesn't know yet what they want
+  ideas: (text, own, vault) => `${START}
+The user wants to see quick ideas for their Roblox game:
+${quote(text)}
+${about(own, vault)}
+Make 2 different ideas: two separate pictures, not one split in two. Each shows the whole thing once, big. ${BIG} For a map or area: one wide view with one main thing, paths to it and some empty space. For a menu or window: the screen from the front, in the style of the attached screens.
 ${LOOK}
 Make it your own design, not a copy of a known game or character.
 End with one short, simple sentence about how the pictures differ.`,
   sheet: (text) => `${START}
 The attached picture is the design the user picked${text ? `. They said:\n${quote(text)}` : "."}
-Draw one model sheet of exactly this design, as one wide picture. Same parts, same number of each, same style and same colors in every view:
-- big: from a front corner
-- flat and straight, at the same scale and lined up: front, side, back
-- one close-up of the part with the most detail
-- a row of its 6 to 8 colors as plain squares
-- a plain blocky Roblox-size character standing next to the front view, to show the size
-For a map or area: the wide view, a simple map from above, and close-ups of 3 main things. For a menu or window: the screen from the front, a button and a card up close, and the colors.
+Draw the full sheet of exactly this design. Make exactly one picture:
+${LAYOUT}
 ${LOOK}
 End with one short sentence.`,
 };

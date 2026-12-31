@@ -90,6 +90,7 @@ const drawing = new Map();
 function drawn(where, picture) {
   const id = crypto.randomUUID();
   pictures.set(id, picture);
+  if (drawing.has(where)) designs.add(id);
   saved.putPicture(id, picture);
   keepNewest();
   emit("picture", { chat: where, who: "Codex", picture: id, ...(drawing.has(where) && { design: drawing.get(where).kind }) });
@@ -104,15 +105,18 @@ function drawn(where, picture) {
 
 // Starts a drawing. pics: numbers of pictures that are in memory
 const desk = { busy: false, status: "", problem: "", pictures: [] }; // what the plugin's Imagety page shows
-function draw(codex, { sheet, text, note, pics, where, key, model, effort }) {
+// mode: "draw" is one picture with every side, "ideas" is two quick ones, "sheet" is every side of a picked idea
+const designs = new Set(); // every picture that was drawn here
+function draw(codex, { mode, text, note, pics, where, key, model, effort }) {
   towards.set(where, "Codex");
   asked(text || "(picture)", where, key, "Imagety", pics);
   const mine = pics.map((id) => ({ type: pictures.get(id).type, data: pictures.get(id).data.toString("base64") }));
-  const style = sheet ? [] : imagety.style(text);
-  drawing.set(where, { kind: sheet ? "sheet" : "idea", count: 0, fresh: !sheet && !pics.some((id) => desk.pictures.some((p) => p.id === id)) });
+  const sheet = mode === "sheet", change = mode === "draw" && designs.has(pics[0]);
+  const style = sheet || change ? [] : imagety.style(text);
+  drawing.set(where, { kind: mode === "ideas" ? "idea" : "sheet", count: 0, fresh: !sheet && !pics.some((id) => desk.pictures.some((p) => p.id === id)) });
   if (where === "plugin") Object.assign(desk, { busy: true, problem: "", words: "" });
-  emit("status", { chat: where, text: sheet ? "Drawing the full sheet, a minute or two..." : "Drawing ideas, a minute or two..." });
-  codex.message({ text: sheet ? imagety.prompts.sheet(String(note || "").slice(0, 2000)) : imagety.prompts.ideas(text, mine.length, style.length), chat: where, model, effort, history: [], team: true, draw: [...mine, ...style] })
+  emit("status", { chat: where, text: mode === "ideas" ? "Drawing 2 ideas, a minute or two..." : "Drawing the full sheet, a minute or two..." });
+  codex.message({ text: sheet ? imagety.prompts.sheet(String(note || "").slice(0, 2000)) : imagety.prompts[mode](text, mine.length, style.length, change), chat: where, model, effort, history: [], team: true, draw: [...mine, ...style] })
     .catch((e) => console.error("Imagety:", e.message));
 }
 // The plugin can't open a PNG, so it gets a small copy as plain red, green, blue
@@ -162,13 +166,13 @@ function pluginDraw(app, SECRET, codex, take) {
     }
     if (desk.busy && drawing.has("plugin")) return res.json({ error: "Still drawing. Wait or tap Stop first." });
     if (step === "sheet" ? !has : !text) return res.json({ error: step === "sheet" ? "Pick a picture first" : "Type your idea first" });
-    draw(codex, { sheet: step === "sheet", text: step === "sheet" ? "Make the full sheet of this one" : text, note: step === "sheet" ? text : "", pics: has ? [picture] : [], where: "plugin" });
+    draw(codex, { mode: ["sheet", "ideas"].includes(step) ? step : "draw", text: step === "sheet" ? "Make the full sheet of this one" : text, note: step === "sheet" ? text : "", pics: has ? [picture] : [], where: "plugin" });
     res.json({ ok: true });
   });
   app.get(`/imagety/${SECRET}`, (req, res) => res.json({ busy: desk.busy && drawing.has("plugin"), status: desk.status, problem: desk.problem, words: desk.words || "", pictures: desk.pictures }));
   app.get(`/imagety/${SECRET}/:id`, async (req, res) => {
     try {
-      const out = /^[0-9a-f-]{36}$/.test(req.params.id) && await pixels(req.params.id, 512);
+      const out = /^[0-9a-f-]{36}$/.test(req.params.id) && await pixels(req.params.id, 640);
       if (!out) return res.status(404).send("gone");
       res.type("text/plain").send(out);
     } catch (e) { console.error("Imagety picture:", e.message); res.status(500).send("broken"); }
@@ -354,7 +358,7 @@ function routes(app, take, playing, codex, team, undo, health) {
     if (model === "imagety") {
       if (stopping) { drawing.delete(where); codex.stop(where); return res.json({ ok: true }); }
       if (req.body.design === "sheet" && !pics.length) return res.status(400).json({ error: "Pick a picture first" });
-      draw(codex, { sheet: req.body.design === "sheet", text: typed, note: req.body.note, pics, where, key: own, model: modelId, effort });
+      draw(codex, { mode: ["sheet", "ideas"].includes(req.body.design) ? req.body.design : "draw", text: typed, note: req.body.note, pics, where, key: own, model: modelId, effort });
       return res.json({ ok: true });
     }
     if (model === "team") {
@@ -421,6 +425,7 @@ const restart = () => (ready = ready || (async () => {
   const all = [...saved.chats].flatMap(([id, c]) => c.events.filter((e) => e.kind !== "item").map((e) => ({ ...e, chat: id }))).sort((a, b) => a.id - b.id);
   lastId = Math.max(lastId, ...[...saved.chats.values()].map((c) => (c.events.length ? c.events[c.events.length - 1].id : 0)));
   events.unshift(...all.slice(-600));
+  for (const e of all) if (e.kind === "picture" && e.design) designs.add(e.picture);
   desk.pictures = all.filter((e) => e.kind === "picture" && e.design).slice(-2).map((e) => ({ id: e.picture, kind: e.design }));
   forgotten = all.length > 600 ? all[all.length - 601].id : 0;
   const open = [];
