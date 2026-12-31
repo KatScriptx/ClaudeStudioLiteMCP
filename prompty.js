@@ -194,6 +194,8 @@ module.exports = (app, SECRET) => {
     }
   };
 
+  app.passwordGuard = guard; // the chat app uses the same password
+
   app.get("/api/prompty", guard(async (req, res) => {
     const all = await notes();
     res.json({ notes: all.length, folders: new Set(all.map((n) => n.folder)).size });

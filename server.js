@@ -11,6 +11,7 @@ const queue = [];
 const waiting = new Map();
 let nextId = 1;
 let lastSeen = 0;
+const chatApp = require("./chat"); // the chat app on the website
 const inbox = []; // messages typed in the game: { text }
 const readInbox = () => inbox.splice(0).map((m) => m.text).join("\n") || "No new messages.";
 let lastListen = 0; // when a Claude chat last waited for a message
@@ -58,9 +59,11 @@ async function runScript(code, connection) {
   });
 }
 
-function send(command, name) {
-  if (command !== "say" && isStopped()) return stopNotice();
-  if (Date.now() - lastSeen > 10000) return reply("The loader script is not connected.");
+const playing = () => Date.now() - lastSeen <= 10000; // is the plugin there?
+function send(command, name, who = "Claude") {
+  if (command === "say") chatApp.said(name, who);
+  else if (isStopped()) return stopNotice();
+  if (!playing()) return reply(command === "say" && chatApp.watching() ? "Shown in the chat app. RuStudio isn't open" : "The loader script is not connected.");
   const id = nextId++;
   queue.push({ id, command, name });
   return new Promise((resolve) => {
@@ -120,8 +123,9 @@ async function runBlender({ name, code, upload }) {
   return withPictures(text, result.images);
 }
 
-function buildServer(connection = { open: true }) {
+function buildServer(connection = { open: true, who: "Gemini" }) {
   const server = new McpServer({ name: "roblox-loader", version: "1.0.0" }, { instructions: require("./rules").text });
+  chatApp.follow(server, () => connection.who);
   server.tool("list_files", "List model files the loader can see", {}, () => send("list"));
   server.tool("load_model", "Load a model file (name from list_files)", { name: z.string() },
     ({ name }) => send("load", name));
@@ -142,7 +146,7 @@ function buildServer(connection = { open: true }) {
   server.tool("send_reply", "Show a message in the game chat box. It also ends the game's Thinking animation",
     { text: z.string(), more: z.boolean().optional().describe("true if you are still working after this message") },
     async ({ text, more }) => {
-      const shown = await send("say", text);
+      const shown = await send("say", text, connection.who);
       if (!more) send("say", "[done]");
       return shown;
     });
@@ -243,7 +247,7 @@ app.post(`/mcp/${SECRET}`, async (req, res) => {
   const { method, params, id } = req.body || {};
   if (isStopped() && method === "tools/call" && !STILL_OK.includes(params?.name)) return res.json({ jsonrpc: "2.0", id, result: stopNotice() });
   showStatus(req.body);
-  const connection = { open: true };
+  const connection = { open: true, who: /codex|openai|chatgpt/i.test(req.get("user-agent") || "") ? "ChatGPT" : "Claude" };
   const server = buildServer(connection);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   // A small sign of life, so a long wait isn't cut off for being quiet
@@ -266,7 +270,7 @@ function keep(text) {
   return message;
 }
 // Claude through OpenRouter answers first; the MCP inbox is the backup
-const agent = require("./openrouter")(buildServer, (text) => send("say", text), keep);
+const agent = require("./openrouter")(buildServer, (text) => send("say", text, "Gemini"), keep);
 
 // A chat that is already listening gets the message from the inbox. Otherwise ring the sleeping one
 const doorbell = require("./doorbell");
@@ -292,24 +296,33 @@ function deliver(text, model, wake) {
   }, LISTENING);
 }
 
-app.post(`/message/${SECRET}`, (req, res) => {
-  const { model, chat, history } = req.body;
-  const wake = req.body.wake !== false; // the "Wake up Claude" switch in the plugin
-  const text = String(req.body.text).slice(0, 12000);
+// A message from the plugin or from the chat app (from: which of its chats). Gives back "saved" when nobody will read it yet
+function takeMessage(body, from) {
+  const { model, chat, history } = body;
+  const wake = body.wake !== false; // the "Wake up Claude" switch in the plugin
+  const text = String(body.text).slice(0, 12000);
   const stop = model && text.trim().toLowerCase() === "stop";
   // "saved" tells the plugin that nobody is listening, so it doesn't show Thinking
   const saved = model && model !== "gemini" && !stop && !wake && Date.now() - lastListen >= LISTENING;
-  res.send(saved ? "saved" : "OK");
+  setImmediate(() => handle({ text, model, chat, history, wake, stop, from }));
+  return saved ? "saved" : "OK";
+}
+function handle({ text, model, chat, history, wake, stop, from }) {
   if (!model && SCRIPT_RESULT.test(text)) {
     const script = slowScripts.find((s) => s.connection.open);
     if (script) return script.finish(text);
   }
   if (stop) for (const script of [...slowScripts]) script.finish(STOPPED);
-  if (model && !stop) stopUntil = 0; // a new message: work again
+  if (model && !stop) {
+    stopUntil = 0; // a new message: work again
+    chatApp.asked(text, from ? from.where : "plugin", from && from.key);
+  }
   if (agent.take(text, model, chat, history)) return;
-  if (stop) pressStop();
+  if (stop) { pressStop(); chatApp.emit("done"); }
   else deliver(text, model, wake);
-});
+}
+app.post(`/message/${SECRET}`, (req, res) => res.send(takeMessage(req.body)));
+chatApp.routes(app, takeMessage, playing);
 
 app.post(`/result/${SECRET}`, (req, res) => {
   const { id, text } = req.body;
