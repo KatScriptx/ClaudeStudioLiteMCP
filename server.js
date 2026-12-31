@@ -240,7 +240,7 @@ const STATUS = {
   read_explorer: "Reading your game", read_properties: "Checking properties", search_scripts: "Searching scripts",
   read_output: "Reading the Output", run_script: "Running a script", save_script: "Saving a script",
   create_script: "Saving a script", get_references: "Looking at your pictures", get_vault: "Checking your style packs",
-  read_vault_file: "Reading a style pack", see_game: "Looking at your game", preview_blender: "Looking at the model", run_blender: "Modelling in Blender",
+  read_vault_file: "Reading a style pack", see_game: "Looking at your game", watch_motion: "Watching how it moves", preview_blender: "Looking at the model", run_blender: "Modelling in Blender",
 };
 function showStatus(body) {
   const name = body && body.method === "tools/call" && body.params && body.params.name;

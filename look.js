@@ -1,11 +1,14 @@
 // see_game: a picture of the 3D view, in the editor or while playing.
+// watch_motion: many small pictures in a row while playing, put together in one, to check how things move.
 // The plugin takes it with CaptureService and posts it here as raw RGB.
 const express = require("express");
 const zlib = require("zlib");
+const { z } = require("zod");
 
 const MAX_SIDE = 2048;
 let lastPlay = 0; // last time the plugin's Play copy asked for work
-let waiting = null; // the see_game call that wants a picture
+let canWatch = false; // the Play copy is new enough for watch_motion
+let waiting = null; // the see_game or watch_motion call that wants pictures
 
 // (zlib.crc32 needs a newer Node than some hosts have)
 const CRC = Array.from({ length: 256 }, (_, n) => {
@@ -33,6 +36,24 @@ function png(width, height, rgb) {
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", head), chunk("IDAT", zlib.deflateSync(rows)), chunk("IEND", Buffer.alloc(0)),
   ]);
+}
+
+// The pictures next to each other, with the number of each one in its corner
+const DIGITS = [[7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 7, 1, 7], [5, 5, 7, 1, 1], [7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 1, 1], [7, 5, 7, 5, 7], [7, 5, 7, 1, 7]];
+function together(frames) {
+  const w = Math.max(...frames.map((f) => f.width)), h = Math.max(...frames.map((f) => f.height)), gap = 6;
+  const across = frames.length <= 3 ? frames.length : frames.length <= 6 ? 3 : 4, down = Math.ceil(frames.length / across);
+  const width = across * w + (across - 1) * gap, height = down * h + (down - 1) * gap, rgb = Buffer.alloc(width * height * 3, 255);
+  frames.forEach((f, i) => {
+    const left = (i % across) * (w + gap), top = Math.floor(i / across) * (h + gap);
+    for (let y = 0; y < f.height; y++) f.rgb.copy(rgb, ((top + y) * width + left) * 3, y * f.width * 3, (y + 1) * f.width * 3);
+    const name = String(i + 1), dot = 4, box = (x0, y0, bw, bh, color) => {
+      for (let y = Math.max(0, y0); y < Math.min(height, y0 + bh); y++) for (let x = x0; x < Math.min(width, x0 + bw); x++) rgb.fill(color, (y * width + x) * 3, (y * width + x) * 3 + 3);
+    };
+    box(left, top, name.length * 4 * dot + dot, 7 * dot, 0);
+    [...name].forEach((c, n) => DIGITS[c].forEach((row, y) => { for (let x = 0; x < 3; x++) if (row & (4 >> x)) box(left + dot + (n * 4 + x) * dot, top + dot + y * dot, dot, dot, 255); }));
+  });
+  return { width, height, data: png(width, height, rgb).toString("base64") };
 }
 
 function finish(result) {
@@ -64,19 +85,53 @@ exports.tool = (server, send) => {
         { type: "image", data: png(result.width, result.height, result.rgb).toString("base64"), mimeType: "image/png" },
       ] };
     });
+  server.tool("watch_motion",
+    "See how something moves while the user is playing: takes 4 to 12 pictures in a row and gives them back as one picture, numbered in order. Use it after making or changing an animation, a pet, a moving door, an effect or moving UI. With a target, the player's camera goes to it for those seconds and then goes back. The user must be in Play mode, so ask them to press Play first. For things that only happen now and then, use more seconds",
+    {
+      target: z.string().max(200).regex(/^[^\r\n]*$/).optional().describe("What to look at, like Workspace/Moonfire Kitsune. Leave it out to use what the player sees"),
+      view: z.enum(["side", "front", "back", "corner"]).default("side").describe("side is best for walking"),
+      seconds: z.number().min(1).max(30).default(4),
+      pictures: z.number().int().min(4).max(12).default(8),
+    }, async ({ target, view, seconds, pictures }) => {
+      if (waiting) return text("Another picture is being taken, try again in a few seconds");
+      if (Date.now() - lastPlay > 6000) return text("The game isn't playing. Ask the user to press Play in RuStudio, then try again.");
+      if (!canWatch) return text("The user's plugin is too old for this. Ask them to load the newest Claude Lite plugin, then press Play again.");
+      const result = await new Promise((resolve) => {
+        const late = () => { const got = waiting.frames; finish(got.length ? { frames: got } : { error: "No pictures arrived. Is the game still playing, with the 3D view on screen?" }); };
+        waiting = { resolve, late, frames: [], timer: setTimeout(late, seconds * 1000 + 25000), motion: { target: target || "", view, seconds, pictures } };
+      });
+      if (result.error) return text(result.error);
+      const frames = result.frames.sort((a, b) => a.at - b.at), sheet = together(frames);
+      const list = frames.map((f, i) => `${i + 1}: ${f.at.toFixed(2)} s${f.where ? `, at ${f.where}` : ""}`).join("\n");
+      return { content: [
+        { type: "text", text: `${frames.length} pictures while playing${target ? ` of ${target}, from the ${view}` : ""}, in order from left to right, top to bottom:\n${list}${frames.length < pictures ? `\n${pictures - frames.length} didn't arrive.` : ""}` },
+        { type: "image", data: sheet.data, mimeType: "image/png" },
+      ] };
+    });
 };
 
 exports.routes = (app, SECRET) => {
   // The Play copy of the plugin asks this every 2 seconds
   app.get(`/play/${SECRET}`, (req, res) => {
     lastPlay = Date.now();
-    res.json({ look: !!waiting });
+    canWatch = req.query.v === "2";
+    const motion = waiting && waiting.motion;
+    if (motion) waiting.motion = null; // only once
+    res.json({ look: !!waiting && !waiting.frames, ...(motion && { motion }) });
   });
   app.post(`/look/${SECRET}`, express.raw({ type: "application/octet-stream", limit: "13mb" }), (req, res) => {
     const width = Number(req.query.w), height = Number(req.query.h);
     const good = [width, height].every((n) => Number.isInteger(n) && n > 0 && n <= MAX_SIDE)
       && Buffer.isBuffer(req.body) && req.body.length === width * height * 3;
-    if (req.query.error) finish({ error: "Couldn't take the picture: " + String(req.query.error).slice(0, 300) });
+    if (waiting && waiting.frames && (good || req.query.done || req.query.error)) {
+      lastPlay = Date.now();
+      const { frames, late } = waiting;
+      if (good && frames.length < 12) frames.push({ width, height, rgb: req.body, at: Number(req.query.t) || 0, where: String(req.query.p || "").replace(/[^\d., -]/g, "").slice(0, 60) });
+      clearTimeout(waiting.timer);
+      waiting.timer = setTimeout(late, 15000);
+      if (req.query.error && !frames.length) finish({ error: "Couldn't take the pictures: " + String(req.query.error).slice(0, 300) });
+      else if (req.query.done || req.query.error) late();
+    } else if (req.query.error) finish({ error: "Couldn't take the picture: " + String(req.query.error).slice(0, 300) });
     else if (good) finish({ width, height, rgb: req.body });
     else return res.sendStatus(400);
     res.sendStatus(200);

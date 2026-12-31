@@ -56,7 +56,7 @@ End with a short message to the user: what you fixed, what you left and why, and
 };
 
 // The only tools the Checker may use
-const LOOK = ["read_explorer", "read_properties", "search_scripts", "read_output", "see_game", "get_references", "get_vault", "read_vault_file", "read_rules_before_building", "list_files", "list_notes", "read_note", "get_memory", "send_reply", "check_messages", "wait_for_message"];
+const LOOK = ["read_explorer", "read_properties", "search_scripts", "read_output", "see_game", "watch_motion", "get_references", "get_vault", "read_vault_file", "read_rules_before_building", "list_files", "list_notes", "read_note", "get_memory", "send_reply", "check_messages", "wait_for_message"];
 const DOING = { design: "designing", build: "building", check: "checking it", fix: "fixing" };
 
 // start(ai, text, team): hands a message to that AI. halt(ai, chat): stops it
