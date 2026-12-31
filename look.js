@@ -9,6 +9,7 @@ const MAX_SIDE = 2048;
 let lastPlay = 0; // last time the plugin's Play copy asked for work
 let canWatch = false; // the Play copy is new enough for watch_motion
 let canPlay = false; // and for play_steps
+let backup = ""; // why Play uses the backup part of the small plugin, empty if it doesn't
 let stopAt = 0; // when stop_play was asked
 let waiting = null; // the see_game or watch_motion call that wants pictures
 
@@ -117,7 +118,7 @@ exports.tool = (server, send) => {
     if (answer !== "OK") return text(/^File not found/.test(answer) ? "The user's plugin is too old for this" : answer);
     for (let i = 0; i < 45; i++) {
       await new Promise((r) => setTimeout(r, 1000));
-      if (playing()) return text("The game is playing");
+      if (playing()) return text("The game is playing" + (backup ? `. The plugin uses its backup part here, because: ${backup}` : ""));
     }
     return text("Play didn't start in 45 seconds. Ask the user what they see, or to press Play themselves");
   });
@@ -166,6 +167,7 @@ exports.routes = (app, SECRET) => {
     if (req.query.side === "server") return res.json({ stop: Date.now() - stopAt < 20000 });
     lastPlay = Date.now();
     canWatch = Number(req.query.v) >= 2;
+    backup = String(req.query.why || "").slice(0, 300);
     canPlay = Number(req.query.v) >= 3;
     if (waiting && waiting.steps) { const { steps } = waiting; waiting.steps = null; waiting.played = true; return res.json({ steps }); }
     const motion = waiting && waiting.motion;
