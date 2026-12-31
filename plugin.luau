@@ -104,6 +104,166 @@ local function sendMotion(url, secret, want)
 	pcall(postPicture, url, secret, ok and "done=1" or "error=" .. game:GetService("HttpService"):UrlEncode(tostring(err)), "")
 end
 
+-- play_steps, only in Play: does what a player does (taps, keys, walking) and tells what happened. It only touches the running game
+local function playSteps(url, secret, steps)
+	local http, UIS = game:GetService("HttpService"), game:GetService("UserInputService")
+	local player = game:GetService("Players").LocalPlayer
+	local playerGui = player:WaitForChild("PlayerGui")
+	local log, stopped, looks, start = {}, false, 0, os.clock()
+	local function note(text) table.insert(log, text) end
+	local bar = Instance.new("ScreenGui")
+	bar.Name, bar.DisplayOrder = "ClaudeTesting", 1000
+	local stop = Instance.new("TextButton")
+	stop.Size, stop.Position, stop.AnchorPoint = UDim2.fromOffset(190, 34), UDim2.new(0.5, 0, 1, -8), Vector2.new(0.5, 1)
+	stop.BackgroundColor3, stop.TextColor3, stop.TextSize, stop.Font = Color3.fromRGB(200, 60, 60), Color3.new(1, 1, 1), 15, Enum.Font.GothamBold
+	stop.Text, stop.Parent = "Claude is testing. Stop", bar
+	stop.Activated:Connect(function() stopped = true stop.Text = "Stopping..." end)
+	pcall(function() bar.Parent = game:GetService("CoreGui") end)
+
+	local function shown(o)
+		if o.AbsoluteSize.X < 3 or o.AbsoluteSize.Y < 3 then return false end
+		local at = o
+		while at and at ~= playerGui do
+			if at:IsA("GuiObject") and not at.Visible then return false end
+			if at:IsA("LayerCollector") and not at.Enabled then return false end
+			at = at.Parent
+		end
+		local middle, view = o.AbsolutePosition + o.AbsoluteSize / 2, workspace.CurrentCamera.ViewportSize
+		return middle.X > 0 and middle.Y > -60 and middle.X < view.X and middle.Y < view.Y
+	end
+	local function label(b)
+		if b:IsA("TextButton") and b.Text:match("%w") then return b.Text end
+		for _, d in b:GetDescendants() do if d:IsA("TextLabel") and d.Text:match("%w") then return d.Text end end
+		return b.Name
+	end
+	local function buttons()
+		local out = {}
+		for _, b in playerGui:GetDescendants() do if b:IsA("GuiButton") and shown(b) then table.insert(out, b) end end
+		return out
+	end
+	local function find(name)
+		name = name:lower()
+		local all = buttons()
+		for _, b in all do if label(b):lower() == name or b.Name:lower() == name or b:GetFullName():lower():gsub("^.-playergui%.", "") == name then return b end end
+		for _, b in all do if label(b):lower():find(name, 1, true) or b.Name:lower():find(name, 1, true) then return b end end
+	end
+	local function covered(b)
+		local middle = b.AbsolutePosition + b.AbsoluteSize / 2
+		for _, o in playerGui:GetGuiObjectsAtPosition(middle.X, middle.Y) do
+			if o == b or o:IsDescendantOf(b) then return nil end
+			if (o:IsA("GuiButton") or o.Active) and not b:IsDescendantOf(o) then return o:GetFullName():gsub("^.-PlayerGui%.", "") end
+		end
+	end
+	local function money(b)
+		local words = (label(b) .. " " .. b:GetFullName()):lower()
+		for _, w in {"robux", "r%$", "gamepass", "game pass", "devproduct", "premium", "donat", "\u{E002}"} do if words:find(w) then return true end end
+	end
+	local function place(step)
+		if step.target then
+			local at = game
+			for name in step.target:gsub("^game[/.]", ""):gmatch("[^/]+") do at = at and (at:FindFirstChild(name) or (at == game and name:lower() == "workspace" and workspace)) end
+			return at and at:IsA("PVInstance") and at:GetPivot().Position
+		end
+		return step.x and step.z and Vector3.new(step.x, step.y or 0, step.z)
+	end
+
+	local act = {}
+	function act.buttons()
+		local out = {}
+		for _, b in buttons() do
+			local over = covered(b)
+			table.insert(out, label(b):sub(1, 40):gsub("\n", " ") .. " (" .. b.Name .. ")" .. (over and ", covered by " .. over or ""))
+			if #out >= 60 then break end
+		end
+		return "buttons on the screen: " .. table.concat(out, " | ")
+	end
+	function act.tap(step)
+		local b = find(tostring(step.target or ""))
+		if not b then return "PROBLEM: no button called " .. tostring(step.target) .. " on the screen" end
+		if money(b) then return "skipped " .. label(b) .. ", it costs real Robux" end
+		local over = covered(b)
+		local got = false
+		local listen = b.Activated:Connect(function() got = true end)
+		local input = UIS:CreateVirtualInput()
+		local middle = b.AbsolutePosition + b.AbsoluteSize / 2
+		local inset = game:GetService("GuiService"):GetGuiInset()
+		local where
+		for i, spot in {middle + inset, middle} do
+			where = i
+			input:SendMousePosition(spot)
+			task.wait(0.05)
+			input:SendMouseButton(spot, Enum.UserInputType.MouseButton1, true)
+			task.wait(0.08)
+			input:SendMouseButton(spot, Enum.UserInputType.MouseButton1, false)
+			task.wait(0.25)
+			if got or over then break end
+		end
+		listen:Disconnect()
+		return (got and "tapped " or "PROBLEM: the tap didn't reach ") .. label(b) .. " at " .. math.floor(middle.X) .. "," .. math.floor(middle.Y) .. (where == 2 and " (without the top bar)" or "") .. (over and ", it is covered by " .. over or "")
+	end
+	function act.key(step)
+		local key = Enum.KeyCode[tostring(step.target)]
+		local input = UIS:CreateVirtualInput()
+		input:SendKey(true, key)
+		task.wait(math.clamp(step.seconds or 0.1, 0.05, 5))
+		input:SendKey(false, key)
+		return "pressed " .. key.Name
+	end
+	function act.type(step)
+		UIS:CreateVirtualInput():SendTextInput(tostring(step.target))
+		return "typed " .. tostring(step.target)
+	end
+	function act.wait(step)
+		task.wait(math.clamp(step.seconds or 1, 0, 15))
+		return "waited"
+	end
+	function act.walk(step)
+		local goal = place(step)
+		if not goal then return "PROBLEM: can't find " .. tostring(step.target) .. " to walk to" end
+		local body = player.Character
+		local human, root = body and body:FindFirstChildOfClass("Humanoid"), body and body:FindFirstChild("HumanoidRootPart")
+		if not (human and root) then return "PROBLEM: the player has no character" end
+		local flat = Vector3.new(1, 0, 1)
+		local from, last, moved, begun, near = root.Position, root.Position, os.clock(), os.clock(), step.near or 5
+		local limit = math.clamp(step.seconds or 25, 1, 40)
+		local why
+		while not stopped do
+			local left = ((goal - root.Position) * flat).Magnitude
+			if left <= near then break end
+			if human.Health <= 0 or not root.Parent then why = "the player died" break end
+			if os.clock() - begun > limit then why = "it took too long" break end
+			if ((root.Position - last) * flat).Magnitude > 1.5 then last, moved = root.Position, os.clock() end
+			if os.clock() - moved > 1.2 then human.Jump = true end
+			if os.clock() - moved > 4 then why = "it got stuck" break end
+			human:MoveTo(goal)
+			task.wait(0.15)
+		end
+		if root.Parent then human:MoveTo(root.Position) end
+		local p = root.Position
+		return string.format("%s %.0f studs in %.1f s, now at %.0f,%.0f,%.0f", why and "PROBLEM: " .. why .. " after" or "walked", ((p - from) * flat).Magnitude, os.clock() - begun, p.X, p.Y, p.Z)
+	end
+	function act.look()
+		if looks >= 6 then return "no more pictures this time" end
+		looks += 1
+		task.wait(0.4)
+		bar.Enabled = false
+		task.wait()
+		local id = capture()
+		bar.Enabled = true
+		assert(sendCapture(url, secret, id, 720, "&t=" .. looks))
+		return "picture " .. looks
+	end
+
+	for i, step in steps do
+		if stopped then note("The user pressed Stop") break end
+		if os.clock() - start > 100 then note("PROBLEM: out of time, the other steps weren't done") break end
+		local ok, text = pcall(act[step["do"]] or function() return "unknown step" end, step)
+		note(i .. ". " .. (ok and tostring(text) or "PROBLEM: " .. step["do"] .. " failed: " .. tostring(text)))
+	end
+	bar:Destroy()
+	http:RequestAsync({Url = url .. "/played/" .. secret, Method = "POST", Headers = {["Content-Type"] = "application/json"}, Body = http:JSONEncode({log = log})})
+end
+
 if game:GetService("RunService"):IsRunning() then
 	-- Play starts more copies of this plugin: they send red errors to the chat app, and one takes pictures
 	local secret = tostring(plugin:GetSetting("loader_secret.txt") or ""):gsub("%s", "")
@@ -128,14 +288,25 @@ if game:GetService("RunService"):IsRunning() then
 			tell({text = message:sub(1, 600), side = server and "server" or "player"})
 		end)
 	end)
-	if not game:GetService("RunService"):IsClient() then return end
+	if not game:GetService("RunService"):IsClient() then
+		-- the server side of Play: ends it when stop_play asks for that
+		while secret ~= "" do
+			pcall(function()
+				local http = game:GetService("HttpService")
+				local res = http:RequestAsync({Url = url .. "/play/" .. secret .. "?side=server", Method = "GET"})
+				if res.StatusCode == 200 and http:JSONDecode(res.Body).stop then game:GetService("StudioTestService"):EndTest("done") end
+			end)
+			task.wait(3)
+		end
+		return
+	end
 	while secret ~= "" do
 		pcall(function()
 			local http = game:GetService("HttpService")
-			local res = http:RequestAsync({Url = url .. "/play/" .. secret .. "?v=2", Method = "GET"})
+			local res = http:RequestAsync({Url = url .. "/play/" .. secret .. "?v=3", Method = "GET"})
 			if res.StatusCode ~= 200 then return end
 			local want = http:JSONDecode(res.Body)
-			if want.motion then sendMotion(url, secret, want.motion) elseif want.look then sendPicture(url, secret) end
+			if want.steps then playSteps(url, secret, want.steps) elseif want.motion then sendMotion(url, secret, want.motion) elseif want.look then sendPicture(url, secret) end
 		end)
 		task.wait(2)
 	end
@@ -270,7 +441,7 @@ end
 -- Title bar
 local bar = plain(make("TextLabel", frame, {
 	Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Active = true,
-	Text = "          CLAUDE LITE  v20", -- the version: raise it with every change TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = TEXT, TextSize = 13,
+	Text = "          CLAUDE LITE  v21", -- the version: raise it with every change TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = TEXT, TextSize = 13,
 }), Enum.Font.GothamBold)
 make("Frame", frame, {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.fromOffset(0, 40), BackgroundColor3 = LINE, BorderSizePixel = 0})
 local titleGhost = ghost(bar, 2, UDim2.fromOffset(22, 20))
@@ -2190,6 +2361,13 @@ end
 
 local function runCommand(cmd)
 
+	if cmd.command == "play" then
+		task.delay(0.5, function() -- after the answer is sent
+			local ok, err = pcall(function() game:GetService("StudioTestService"):ExecutePlayModeAsync({by = "Claude"}) end)
+			if not ok then warn("Claude Lite: couldn't start Play: " .. tostring(err)) end
+		end)
+		return "OK"
+	end
 	if cmd.command == "look" then
 		task.spawn(function()
 			gui.Enabled = false -- keep this panel out of the picture

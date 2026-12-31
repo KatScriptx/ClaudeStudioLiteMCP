@@ -74,13 +74,13 @@ const LABELS = {
   read_explorer: (a) => `Reading ${last(a.path) || "your game"}`, read_properties: (a) => `Checking ${last(a.path) || "an object"}`,
   search_scripts: (a) => `Searching for "${String(a.query || "").slice(0, 40)}"`, read_output: () => "Reading the Output",
   run_script: () => "Running a script", save_script: (a) => `Writing ${a.name}`, create_script: (a) => `Writing ${a.name}`,
-  check_health: () => "Checking what works", undo_save: () => "Undoing the last change", see_game: () => "Taking a picture", watch_motion: (a) => `Watching ${last(a.target) || "how it moves"}`, get_references: () => "Looking at your pictures",
+  check_health: () => "Checking what works", undo_save: () => "Undoing the last change", see_game: () => "Taking a picture", start_play: () => "Pressing Play", stop_play: () => "Stopping Play", play_steps: () => "Playing your game", watch_motion: (a) => `Watching ${last(a.target) || "how it moves"}`, get_references: () => "Looking at your pictures",
   get_vault: (a) => (a.folder ? `Looking at ${last(a.folder)}` : "Checking your style packs"), read_vault_file: (a) => `Reading ${last(a.path) || "a style pack"}`,
   read_rules_before_building: () => "Reading your rules", preview_blender: () => "Previewing the model", run_blender: (a) => `Making ${a.name || "a model"}`,
   preview_art: () => "Drawing", upload_art: (a) => `Uploading ${a.name || "a picture"}`, make_pet: (a) => `Making ${a.name || "a pet"}`, ask_gemini: () => "Asking Gemini",
 };
 const QUIET = ["send_reply", "check_messages", "wait_for_message"];
-const SHOW = ["see_game", "watch_motion", "preview_blender", "run_blender", "preview_art"];
+const SHOW = ["play_steps", "see_game", "watch_motion", "preview_blender", "run_blender", "preview_art"];
 const BAD = /^(Script error|Error|Timed out|The loader script is not connected|The user pressed Stop|Blender error|Tool failed)/;
 
 const keepNewest = () => { while (pictures.size > 30) pictures.delete(pictures.keys().next().value); };

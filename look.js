@@ -8,6 +8,8 @@ const { z } = require("zod");
 const MAX_SIDE = 2048;
 let lastPlay = 0; // last time the plugin's Play copy asked for work
 let canWatch = false; // the Play copy is new enough for watch_motion
+let canPlay = false; // and for play_steps
+let stopAt = 0; // when stop_play was asked
 let waiting = null; // the see_game or watch_motion call that wants pictures
 
 // (zlib.crc32 needs a newer Node than some hosts have)
@@ -108,13 +110,64 @@ exports.tool = (server, send) => {
         { type: "image", data: sheet.data, mimeType: "image/png" },
       ] };
     });
+  const playing = () => Date.now() - lastPlay < 6000;
+  server.tool("start_play", "Start Play mode in RuStudio, to test the game. Tell the user first. Then use play_steps, watch_motion or see_game, and stop_play at the end", {}, async () => {
+    if (playing()) return text("The game is already playing");
+    const answer = (await send("play")).content[0].text;
+    if (answer !== "OK") return text(/^File not found/.test(answer) ? "The user's plugin is too old for this" : answer);
+    for (let i = 0; i < 45; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      if (playing()) return text("The game is playing");
+    }
+    return text("Play didn't start in 45 seconds. Ask the user what they see, or to press Play themselves");
+  });
+  server.tool("stop_play", "Stop Play mode in RuStudio, after a test", {}, async () => {
+    if (!playing()) return text("The game isn't playing");
+    stopAt = Date.now();
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      if (Date.now() - lastPlay > 5000) { stopAt = 0; return text("Play stopped"); }
+    }
+    stopAt = 0;
+    return text("Play is still on. Ask the user to press Stop in RuStudio");
+  });
+  server.tool("play_steps",
+    "Play the user's game like a player, in Play mode: tap buttons with real taps, press keys, walk to places and take pictures. Gives back what happened at each step, with PROBLEM where something went wrong, and the pictures. It only touches the running test, nothing is saved. Begin with a buttons step to see what is on the screen. Buttons that cost real Robux are skipped. The user can press Stop",
+    {
+      steps: z.array(z.object({
+        do: z.enum(["buttons", "tap", "key", "type", "walk", "wait", "look"]).describe("buttons: list what can be tapped. tap: target is the text or name of a button. key: target like E or Space, seconds to hold it. type: target is the text. walk: to target (like Workspace/Moonfire Kitsune) or x and z. look: take a picture, up to 6"),
+        target: z.string().max(200).optional(), x: z.number().optional(), y: z.number().optional(), z: z.number().optional(),
+        seconds: z.number().min(0).max(40).optional(), near: z.number().min(1).max(50).optional().describe("walk: how close is close enough"),
+      })).min(1).max(25),
+    }, async ({ steps }) => {
+      if (waiting) return text("Another test or picture is still going, try again in a few seconds");
+      if (!playing()) return text("The game isn't playing. Use start_play, or ask the user to press Play");
+      if (!canPlay) return text("The user's plugin is too old for this. They have to close RuStudio and open it again");
+      const result = await new Promise((resolve) => {
+        const late = () => finish({ frames: waiting.frames, log: ["PROBLEM: the test never finished. Did the game stop?"] });
+        waiting = { resolve, late, frames: [], steps, timer: setTimeout(late, 160000) };
+      });
+      const frames = result.frames.sort((a, b) => a.at - b.at);
+      return { content: [
+        { type: "text", text: result.log.join("\n") || "Nothing happened" },
+        ...frames.map((f) => ({ type: "image", data: png(f.width, f.height, f.rgb).toString("base64"), mimeType: "image/png" })),
+      ] };
+    });
 };
 
 exports.routes = (app, SECRET) => {
+  app.post(`/played/${SECRET}`, express.json({ limit: "200kb" }), (req, res) => {
+    const log = Array.isArray((req.body || {}).log) ? req.body.log.slice(0, 40).map((t) => String(t).slice(0, 4000)) : [];
+    if (waiting && waiting.played) finish({ frames: waiting.frames, log });
+    res.sendStatus(200);
+  });
   // The Play copy of the plugin asks this every 2 seconds
   app.get(`/play/${SECRET}`, (req, res) => {
+    if (req.query.side === "server") return res.json({ stop: Date.now() - stopAt < 20000 });
     lastPlay = Date.now();
-    canWatch = req.query.v === "2";
+    canWatch = Number(req.query.v) >= 2;
+    canPlay = Number(req.query.v) >= 3;
+    if (waiting && waiting.steps) { const { steps } = waiting; waiting.steps = null; waiting.played = true; return res.json({ steps }); }
     const motion = waiting && waiting.motion;
     if (motion) waiting.motion = null; // only once
     res.json({ look: !!waiting && !waiting.frames, ...(motion && { motion }) });
@@ -127,6 +180,7 @@ exports.routes = (app, SECRET) => {
       lastPlay = Date.now();
       const { frames, late } = waiting;
       if (good && frames.length < 12) frames.push({ width, height, rgb: req.body, at: Number(req.query.t) || 0, where: String(req.query.p || "").replace(/[^\d., -]/g, "").slice(0, 60) });
+      if (waiting.played) return res.sendStatus(200); // play_steps ends by itself
       clearTimeout(waiting.timer);
       waiting.timer = setTimeout(late, 15000);
       if (req.query.error && !frames.length) finish({ error: "Couldn't take the pictures: " + String(req.query.error).slice(0, 300) });
