@@ -341,6 +341,7 @@ chatApp.listen(team.heard, team.refuse);
 const undo = (from, to) => require("./undo")(async (code) => (await send("run", code, "You", true)).content[0].text, from, to);
 chatApp.routes(app, takeMessage, playing, codex, team, undo);
 
+app.post(`/error/${SECRET}`, (req, res) => { chatApp.gameError(req.body || {}); res.sendStatus(200); });
 app.post(`/result/${SECRET}`, (req, res) => {
   const { id, text } = req.body;
   const done = waiting.get(id);

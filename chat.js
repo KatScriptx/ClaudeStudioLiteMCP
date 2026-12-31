@@ -172,6 +172,20 @@ async function geminiModels() {
   return { list, usual };
 }
 
+// Red errors from Play mode, for the Fix it button. The plugin sends them
+let errorTimes = [];
+let lastErrors = new Map();
+function gameError({ start, text, side } = {}) {
+  if (start === true) { lastErrors = new Map(); return emit("error", { chat: "other", start: true }); }
+  if (typeof text !== "string" || !text.trim()) return;
+  const now = Date.now();
+  errorTimes = errorTimes.filter((t) => now - t < 60000);
+  if (errorTimes.length >= 20 || now - (lastErrors.get(text) || 0) < 10000) return;
+  errorTimes.push(now);
+  lastErrors.set(text, now);
+  emit("error", { chat: "other", text: text.slice(0, 600), side: side === "player" ? "player" : "server" });
+}
+
 function routes(app, take, playing, codex, team, undo) {
   const guard = app.passwordGuard;
   app.post("/api/chat/push", guard(async (req, res) => {
@@ -249,4 +263,4 @@ function routes(app, take, playing, codex, team, undo) {
   }));
 }
 
-module.exports = { listen: (heard, no) => { listener = heard; refuse = no; }, changed, sentPictures, emit, follow, said, asked, reaches, routes };
+module.exports = { listen: (heard, no) => { listener = heard; refuse = no; }, changed, gameError, sentPictures, emit, follow, said, asked, reaches, routes };
