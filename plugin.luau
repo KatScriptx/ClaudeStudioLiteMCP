@@ -184,6 +184,8 @@ local function playSteps(url, secret, steps)
 		local over = covered(b)
 		local got = false
 		local listen = b.Activated:Connect(function() got = true end)
+		local felt = {} -- what the game noticed of the tap
+		local hear = UIS.InputBegan:Connect(function(i) if #felt < 4 then table.insert(felt, i.UserInputType.Name .. " " .. math.floor(i.Position.X) .. "," .. math.floor(i.Position.Y)) end end)
 		local input = UIS:CreateVirtualInput()
 		local middle = b.AbsolutePosition + b.AbsoluteSize / 2
 		local inset = game:GetService("GuiService"):GetGuiInset()
@@ -198,8 +200,24 @@ local function playSteps(url, secret, steps)
 			task.wait(0.25)
 			if got or over then break end
 		end
+		local how = ""
+		if not got and not over then
+			-- on a touch screen the mouse does nothing, so choose the button and press Enter, like with a keyboard or controller
+			local gui = game:GetService("GuiService")
+			local was, could = gui.SelectedObject, b.Selectable
+			b.Selectable = true
+			gui.SelectedObject = b
+			task.wait(0.15)
+			input:SendKey(true, Enum.KeyCode.Return)
+			task.wait(0.08)
+			input:SendKey(false, Enum.KeyCode.Return)
+			task.wait(0.25)
+			how = got and " with Enter" or " (selected " .. tostring(gui.SelectedObject) .. ", felt " .. table.concat(felt, "; ") .. ")"
+			pcall(function() b.Selectable = could gui.SelectedObject = was end)
+		end
 		listen:Disconnect()
-		return (got and "tapped " or "PROBLEM: the tap didn't reach ") .. label(b) .. " at " .. math.floor(middle.X) .. "," .. math.floor(middle.Y) .. (where == 2 and " (without the top bar)" or "") .. (over and ", it is covered by " .. over or "")
+		hear:Disconnect()
+		return (got and "tapped " or "PROBLEM: the tap didn't reach ") .. label(b) .. how .. " at " .. math.floor(middle.X) .. "," .. math.floor(middle.Y) .. (over and ", it is covered by " .. over or "")
 	end
 	function act.key(step)
 		local key = Enum.KeyCode[tostring(step.target)]
@@ -441,7 +459,7 @@ end
 -- Title bar
 local bar = plain(make("TextLabel", frame, {
 	Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Active = true,
-	Text = "          CLAUDE LITE  v21", -- the version: raise it with every change TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = TEXT, TextSize = 13,
+	Text = "          CLAUDE LITE  v22", -- the version: raise it with every change TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = TEXT, TextSize = 13,
 }), Enum.Font.GothamBold)
 make("Frame", frame, {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.fromOffset(0, 40), BackgroundColor3 = LINE, BorderSizePixel = 0})
 local titleGhost = ghost(bar, 2, UDim2.fromOffset(22, 20))
