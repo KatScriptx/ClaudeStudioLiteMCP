@@ -87,8 +87,22 @@ const keepNewest = () => { while (pictures.size > 30) pictures.delete(pictures.k
 
 // Imagety: chat -> "idea" or "sheet", what Codex is drawing there now
 const drawing = new Map();
+// The two pictures of one sheet have the same id, only the last character is 1 (every side) or 2 (the details).
+// So they find each other, also after a restart
+const half = (id, n) => id.slice(0, -1) + n;
+async function loadPicture(id) {
+  if (!/^[0-9a-f-]{36}$/.test(String(id || ""))) return false;
+  if (!pictures.has(id)) { const p = await saved.getPicture(id); if (!p) return false; pictures.set(id, p); keepNewest(); }
+  return true;
+}
+async function wholeSheet(id) {
+  const [a, b] = [half(id, 1), half(id, 2)];
+  return (id === a || id === b) && await loadPicture(a) && await loadPicture(b) ? [a, b] : [id];
+}
+const wholeSheets = async (ids) => [...new Set((await Promise.all(ids.map(wholeSheet))).flat())].slice(0, 5);
 function drawn(where, picture) {
-  const id = crypto.randomUUID();
+  const job = drawing.get(where);
+  const id = job && job.kind === "sheet" && job.count < 2 ? half(job.sheet, job.count + 1) : crypto.randomUUID();
   pictures.set(id, picture);
   if (drawing.has(where)) designs.add(id);
   saved.putPicture(id, picture);
@@ -105,17 +119,17 @@ function drawn(where, picture) {
 
 // Starts a drawing. pics: numbers of pictures that are in memory
 const desk = { busy: false, status: "", problem: "", pictures: [] }; // what the plugin's Imagety page shows
-// mode: "draw" is one picture with every side, "ideas" is two quick ones, "sheet" is every side of a picked idea
+// mode: "draw" is two pictures, every side and the details, "ideas" is two quick ones, "sheet" is "draw" for a picked idea
 const designs = new Set(); // every picture that was drawn here
 function draw(codex, { mode, text, note, pics, where, key, model, effort }) {
   towards.set(where, "Codex");
   asked(text || "(picture)", where, key, "Imagety", pics);
   const mine = pics.map((id) => ({ type: pictures.get(id).type, data: pictures.get(id).data.toString("base64") }));
-  const sheet = mode === "sheet", change = mode === "draw" && designs.has(pics[0]);
+  const sheet = mode === "sheet", change = mode !== "draw" ? 0 : pics.length > 1 && pics[0] === half(pics[0], 1) && pics[1] === half(pics[0], 2) ? 2 : designs.has(pics[0]) ? 1 : 0;
   const style = sheet || change ? [] : imagety.style(text);
-  drawing.set(where, { kind: mode === "ideas" ? "idea" : "sheet", count: 0, fresh: !sheet && !pics.some((id) => desk.pictures.some((p) => p.id === id)) });
+  drawing.set(where, { kind: mode === "ideas" ? "idea" : "sheet", sheet: crypto.randomUUID(), count: 0, fresh: !sheet && !pics.some((id) => desk.pictures.some((p) => p.id === id)) });
   if (where === "plugin") Object.assign(desk, { busy: true, problem: "", words: "" });
-  emit("status", { chat: where, text: mode === "ideas" ? "Drawing 2 ideas, a minute or two..." : "Drawing the full sheet, a minute or two..." });
+  emit("status", { chat: where, text: mode === "ideas" ? "Drawing 2 ideas, a minute or two..." : "Drawing 2 pictures: every side, then the details. A few minutes..." });
   codex.message({ text: sheet ? imagety.prompts.sheet(String(note || "").slice(0, 2000)) : imagety.prompts[mode](text, mine.length, style.length, change), chat: where, model, effort, history: [], team: true, draw: [...mine, ...style] })
     .catch((e) => console.error("Imagety:", e.message));
 }
@@ -148,25 +162,21 @@ function measure(b) {
 }
 // Imagety in the plugin. It uses the SECRET link, like everything else there
 function pluginDraw(app, SECRET, codex, take) {
-  const load = async (id) => {
-    if (!/^[0-9a-f-]{36}$/.test(String(id || ""))) return false;
-    if (!pictures.has(id)) { const p = await saved.getPicture(id); if (!p) return false; pictures.set(id, p); keepNewest(); }
-    return true;
-  };
   app.post(`/imagety/${SECRET}`, async (req, res) => {
     const { step, picture, model, wake } = req.body || {};
     const text = String((req.body || {}).text || "").trim().slice(0, 4000);
     if (step === "stop") { drawing.delete("plugin"); codex.stop("plugin"); desk.busy = false; return res.json({ ok: true }); }
-    const has = await load(picture);
+    const has = await loadPicture(picture);
+    const both = has ? await wholeSheets([picture]) : [];
     if (picture && !has) return res.json({ error: "That picture is gone. Draw a new one." });
     if (step === "build") {
       if (!has) return res.json({ error: "Pick a picture first" });
-      const { images } = attach("plugin", [picture], model === "gemini" ? "gemini" : "claude");
-      return res.json({ ok: true, answer: take({ text: "Build this design\n\n" + imagety.BUILD, model: model === "gemini" ? "gemini" : model === "opus" ? "opus" : "sonnet", wake, images }, { where: "plugin", pics: [picture] }) });
+      const { images } = attach("plugin", both, model === "gemini" ? "gemini" : "claude");
+      return res.json({ ok: true, answer: take({ text: "Build this design\n\n" + imagety.BUILD, model: model === "gemini" ? "gemini" : model === "opus" ? "opus" : "sonnet", wake, images }, { where: "plugin", pics: both }) });
     }
     if (desk.busy && drawing.has("plugin")) return res.json({ error: "Still drawing. Wait or tap Stop first." });
     if (step === "sheet" ? !has : !text) return res.json({ error: step === "sheet" ? "Pick a picture first" : "Type your idea first" });
-    draw(codex, { mode: ["sheet", "ideas"].includes(step) ? step : "draw", text: step === "sheet" ? "Make the full sheet of this one" : text, note: step === "sheet" ? text : "", pics: has ? [picture] : [], where: "plugin" });
+    draw(codex, { mode: ["sheet", "ideas"].includes(step) ? step : "draw", text: step === "sheet" ? "Make the full sheet of this one" : text, note: step === "sheet" ? text : "", pics: both, where: "plugin" });
     res.json({ ok: true });
   });
   app.get(`/imagety/${SECRET}`, (req, res) => res.json({ busy: desk.busy && drawing.has("plugin"), status: desk.status, problem: desk.problem, words: desk.words || "", pictures: desk.pictures }));
@@ -344,7 +354,8 @@ function routes(app, take, playing, codex, team, undo, health) {
   }));
   app.post("/api/chat", guard(async (req, res) => {
     const { text: typed, undone, sub, model, modelId, effort, chat: where, key, history } = req.body || {};
-    const pics = (Array.isArray((req.body || {}).pics) ? req.body.pics : []).slice(0, 4).filter((id) => pictures.has(id));
+    let pics = (Array.isArray((req.body || {}).pics) ? req.body.pics : []).slice(0, 4).filter((id) => pictures.has(id));
+    if (model === "imagety" || (req.body || {}).design === "build") pics = await wholeSheets(pics); // both pictures of a sheet
     const words = undone === true && typeof typed === "string" ? `${typed}\n\n[The user pressed Undo on your last job, so those scripts and changes are gone from the game.]` : typed;
     if (sub) push.add(sub);
     if (typeof typed !== "string" || (!typed.trim() && !pics.length) || typed.length > 12000) return res.status(400).json({ error: "Type a message first (up to 12000 characters)" });
