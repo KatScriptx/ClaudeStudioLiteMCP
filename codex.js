@@ -48,9 +48,9 @@ module.exports = (app, SECRET, chatApp, fresh) => {
     }
   }
 
-  async function message({ text, chat, key, model, effort, history, team }) {
+  async function message({ text, chat, key, model, effort, history, team, pics }) {
     fresh();
-    if (!team) chatApp.asked(text, chat, key); // team mode already showed the message
+    if (!team) chatApp.asked(text, chat, key, undefined, pics); // team mode already showed the message
     const pick = models.find((m) => m.id === model) || models[0];
     const job = {
       id: nextId++, chat, text, at: Date.now(), model: pick.id, effort: pick.efforts.includes(effort) ? effort : pick.effort,

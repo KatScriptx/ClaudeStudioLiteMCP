@@ -147,7 +147,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
     return text;
   }
 
-  async function answer({ text, model, chat, history: seed }) {
+  async function answer({ text, model, chat, history: seed, images: sent }) {
     stopped = false;
     // Reopened chat or restarted server: rebuild memory from what the plugin saved
     if (chat) {
@@ -162,6 +162,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
     }
     const { client, server, tools } = await connect();
     const turn = [{ role: "user", content: note + text }];
+    if (sent && sent.length) turn.push({ role: "user", content: sent.map((url) => ({ type: "image_url", image_url: { url } })) });
     note = "";
     let cost = 0;
     let cached = 0;
@@ -229,7 +230,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
 
   return {
     // true = handled here, false = leave it for the MCP inbox
-    take(text, choice, chat, history, modelId) {
+    take(text, choice, chat, history, modelId, images) {
       if (!KEY && !process.env.GEMINI_API_KEY && choice !== "gemini") return false;
       if (SCRIPT_RESULT.test(text)) {
         if (scriptWaiter) scriptWaiter(text);
@@ -249,7 +250,7 @@ module.exports = (buildServer, say, keepForClaudeApp) => {
         if (!working) say("[done]");
         return true;
       }
-      pending.push({ text, model: picked, chat, history });
+      pending.push({ text, model: picked, chat, history, images });
       work();
       return true;
     },

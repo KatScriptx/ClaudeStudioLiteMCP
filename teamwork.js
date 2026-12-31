@@ -77,8 +77,8 @@ module.exports = (chatApp, start, halt) => {
   async function message(body, chat, key) {
     const pick = (ai, usual) => (Object.hasOwn(NAMES, ai) ? ai : usual);
     const t = body.team || {};
-    const team = { chat, text: body.text, builder: pick(t.builder, "claude"), designer: pick(t.designer, "codex"), models: t.models || {}, history: body.history, said: "", check: t.check === true, last: Date.now() };
-    chatApp.asked(body.text, chat, key, "Your team");
+    const team = { chat, text: body.text, builder: pick(t.builder, "claude"), designer: pick(t.designer, "codex"), models: t.models || {}, history: body.history, images: body.images, said: "", check: t.check === true, last: Date.now() };
+    chatApp.asked(body.text, chat, key, "Your team", body.pics);
     if (teams.has(chat)) stop(chat);
     teams.set(chat, team);
     chatApp.emit("status", { chat, text: "Splitting up the work..." });

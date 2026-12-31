@@ -216,7 +216,7 @@ ${code}]${eq}]
     },
     ({ className, name, code, path }) => send("save", `${className}\n${path}\n${name}\n${code}`));
   server.tool("undo_save", "Undo your last change (a saved script or a script you ran)", {}, () => send("undo"));
-  require("./refs")(server);
+  require("./refs")(server, () => chatApp.sentPictures(connection));
   require("./obsidian")(server);
   require("./team")(server);
   require("./wiki_images")(server);
@@ -300,16 +300,16 @@ function deliver(text, model, wake) {
 
 // A message from the plugin or from the chat app (from: which of its chats). Gives back "saved" when nobody will read it yet
 function takeMessage(body, from) {
-  const { model, modelId, chat, history } = body;
+  const { model, modelId, chat, history, images } = body;
   const wake = body.wake !== false; // the "Wake up Claude" switch in the plugin
-  const text = String(body.text).slice(0, 12000);
+  const text = String(body.text).slice(0, 12500);
   const stop = model && text.trim().toLowerCase() === "stop";
   // "saved" tells the plugin that nobody is listening, so it doesn't show Thinking
   const saved = model && model !== "gemini" && !stop && !wake && Date.now() - lastListen >= LISTENING;
-  setImmediate(() => handle({ text, model, modelId, chat, history, wake, stop, from }));
+  setImmediate(() => handle({ text, model, modelId, chat, history, wake, stop, from, images }));
   return saved ? "saved" : "OK";
 }
-function handle({ text, model, modelId, chat, history, wake, stop, from }) {
+function handle({ text, model, modelId, chat, history, wake, stop, from, images }) {
   if (!model && SCRIPT_RESULT.test(text)) {
     const script = slowScripts.find((s) => s.connection.open);
     if (script) return script.finish(text);
@@ -317,9 +317,9 @@ function handle({ text, model, modelId, chat, history, wake, stop, from }) {
   if (stop) for (const script of [...slowScripts]) script.finish(STOPPED);
   if (model && !stop) {
     stopUntil = 0; // a new message: work again
-    chatApp.asked(text, from ? from.where : "plugin", from && from.key);
+    chatApp.asked(text, from ? from.where : "plugin", from && from.key, undefined, from && from.pics);
   }
-  if (agent.take(text, model, chat, history, modelId)) return;
+  if (agent.take(text, model, chat, history, modelId, images)) return;
   if (stop) { pressStop(); chatApp.emit("done"); }
   else deliver(text, model, wake);
 }
@@ -329,7 +329,7 @@ const team = require("./teamwork")(chatApp, (ai, text, t) => {
   stopUntil = 0;
   const pick = t.models[ai] || {};
   if (ai === "codex") codex.message({ text, chat: t.chat, team: true, model: pick.id, effort: pick.effort, history: t.history }).catch((e) => console.error("Codex:", e.message));
-  else if (ai === "gemini") agent.take(text, "gemini", t.chat, t.history, pick.id);
+  else if (ai === "gemini") agent.take(text, "gemini", t.chat, t.history, pick.id, t.images);
   else deliver(text, "opus", true);
 }, (ai, chat) => {
   if (ai === "codex") codex.stop(chat, true);

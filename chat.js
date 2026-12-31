@@ -1,6 +1,7 @@
 // The chat app (chat.html on the website): everything that happens is kept as events, and the app asks for the new ones.
 // It uses the Prompty password. Events live in memory only; the app keeps its own copy.
 const crypto = require("crypto");
+const express = require("express");
 const push = require("./push");
 
 const boot = crypto.randomUUID().slice(0, 8); // tells the app that the server restarted and the numbers begin again
@@ -65,6 +66,40 @@ const QUIET = ["send_reply", "check_messages", "wait_for_message"];
 const SHOW = ["see_game", "preview_blender", "run_blender", "preview_art"];
 const BAD = /^(Script error|Error|Timed out|The loader script is not connected|The user pressed Stop|Blender error|Tool failed)/;
 
+const keepNewest = () => { while (pictures.size > 30) pictures.delete(pictures.keys().next().value); };
+
+// Pictures the user sent: chat -> { ids, age: messages since then, looked: who -> how often }
+const sent = new Map();
+// For get_references. It takes turns: first these, then the saved reference pictures, then these again
+function sentPictures(connection) {
+  const found = sent.get(connection.chat || chat);
+  if (!found) return null;
+  const times = found.looked[connection.who] || 0;
+  found.looked[connection.who] = times + 1;
+  if (times % 2) return null;
+  const content = [{ type: "text", text: `The ${found.ids.length} picture(s) the user sent in the chat, in order. Call get_references again if you also want their saved reference pictures.` }];
+  for (const id of found.ids) {
+    const picture = pictures.get(id);
+    content.push(picture ? { type: "image", data: picture.data.toString("base64"), mimeType: picture.type } : { type: "text", text: "This picture is gone from the server. Ask the user to send it again." });
+  }
+  return content;
+}
+// Remembers the pictures of a new message. Gives back what to tell the AI, and the pictures for the ones that get them directly
+function attach(where, ids, model) {
+  if (ids.length) {
+    sent.delete(where);
+    sent.set(where, { ids, age: 0, looked: {} });
+    if (sent.size > 20) sent.delete(sent.keys().next().value);
+  }
+  const found = sent.get(where);
+  if (!found || (!ids.length && (model === "claude" || ++found.age > 4))) return { note: "", images: [] }; // Claude remembers them
+  const images = found.ids.map((id) => pictures.get(id)).filter(Boolean).map((p) => `data:${p.type};base64,${p.data.toString("base64")}`);
+  if (!ids.length) found.looked = {};
+  return { images, note: ids.length
+    ? `\n\n[The user sent ${ids.length} picture(s) with this message. If you can't see them here, call get_references first to look at them.]`
+    : "\n\n[The user sent pictures earlier in this chat. If you need them and can't see them here, call get_references.]" };
+}
+
 // Wraps every tool of a server, so its calls show up as steps
 function follow(server, connection) {
   const add = server.tool.bind(server);
@@ -91,7 +126,7 @@ function follow(server, connection) {
           for (const image of content.filter((c) => c.type === "image").slice(0, 2)) {
             const id = crypto.randomUUID();
             pictures.set(id, { type: image.mimeType, data: Buffer.from(image.data, "base64") });
-            if (pictures.size > 12) pictures.delete(pictures.keys().next().value);
+            keepNewest();
             emit("picture", { chat: at, picture: id });
           }
         }
@@ -111,10 +146,10 @@ function said(text, who) {
   else emit("ai", { text, who });
 }
 // A message from the user. key: the app's own number for it, so it isn't shown twice
-function asked(text, where, key, name) {
+function asked(text, where, key, name, pics) {
   chat = where;
   if (!["plugin", "other"].includes(where)) jobs.set(where, { words: "", name, at: Date.now() });
-  emit("me", { text: text.split(/\n\n\[(?:Selected in the game\.|The user pressed Undo)/)[0], key });
+  emit("me", { text: text.split(/\n\n\[(?:Selected in the game\.|The user pressed Undo|The user sent )/)[0], key, ...(pics && pics.length && { pics }) });
 }
 
 // The Gemini models this key can use, newest first
@@ -180,20 +215,33 @@ function routes(app, take, playing, codex, team, undo) {
   }));
   app.post("/api/chat", guard(async (req, res) => {
     const { text: typed, undone, sub, model, modelId, effort, chat: where, key, history } = req.body || {};
-    const text = undone === true && typeof typed === "string" ? `${typed}\n\n[The user pressed Undo on your last job, so those scripts and changes are gone from the game.]` : typed;
+    const pics = (Array.isArray((req.body || {}).pics) ? req.body.pics : []).slice(0, 4).filter((id) => pictures.has(id));
+    const words = undone === true && typeof typed === "string" ? `${typed}\n\n[The user pressed Undo on your last job, so those scripts and changes are gone from the game.]` : typed;
     if (sub) push.add(sub);
-    if (typeof text !== "string" || !text.trim() || text.length > 12000) return res.status(400).json({ error: "Type a message first (up to 12000 characters)" });
+    if (typeof typed !== "string" || (!typed.trim() && !pics.length) || typed.length > 12000) return res.status(400).json({ error: "Type a message first (up to 12000 characters)" });
     if (!/^[\w-]{1,60}$/.test(String(where || ""))) return res.status(400).json({ error: "Reload the app and try again" });
+    const stopping = typed.trim().toLowerCase() === "stop" && !pics.length;
+    const { note, images } = stopping ? { note: "", images: [] } : attach(where, pics, ["team", "codex", "gemini"].includes(model) ? model : "claude");
+    const text = words + note;
     const own = String(key || "").slice(0, 60);
     if (model === "team") {
       if (text.trim().toLowerCase() === "stop") { team.stop(where); emit("done", { chat: where }); }
-      else team.message(req.body, where, own).catch((e) => console.error("Team:", e.message));
+      else team.message({ ...req.body, text, pics, images }, where, own).catch((e) => console.error("Team:", e.message));
     } else if (model === "codex") {
       if (text.trim().toLowerCase() === "stop") codex.stop(where);
-      else codex.message({ text, chat: where, key: own, model: modelId, effort, history }).catch((e) => console.error("Codex:", e.message));
-    } else take({ text, model: model === "gemini" ? "gemini" : "opus", modelId, chat: where, history }, { where, key: own });
+      else codex.message({ text, pics, chat: where, key: own, model: modelId, effort, history }).catch((e) => console.error("Codex:", e.message));
+    } else take({ text, model: model === "gemini" ? "gemini" : "opus", modelId, chat: where, history, images }, { where, key: own, pics });
     res.json({ ok: true });
   }));
+  // A picture from the user. The app makes it a small JPEG first, and picks its number
+  const body = express.raw({ type: "image/jpeg", limit: "3mb" });
+  app.post("/api/chat/picture/:id", guard((req, res) => new Promise((resolve) => body(req, res, (problem) => {
+    const { id } = req.params;
+    if (problem || !Buffer.isBuffer(req.body) || req.body.subarray(0, 3).toString("hex") !== "ffd8ff") res.status(400).json({ error: "That picture didn't work. Try another one" });
+    else if (!/^[0-9a-f-]{36}$/.test(id)) res.status(400).json({ error: "Reload the app and try again" });
+    else { pictures.set(id, { type: "image/jpeg", data: req.body }); keepNewest(); res.json({ ok: true }); }
+    resolve();
+  }))));
   app.get("/api/chat/picture/:id", guard(async (req, res) => {
     const picture = pictures.get(req.params.id);
     if (!picture) return res.status(404).json({ error: "That picture is gone" });
@@ -201,4 +249,4 @@ function routes(app, take, playing, codex, team, undo) {
   }));
 }
 
-module.exports = { listen: (heard, no) => { listener = heard; refuse = no; }, changed, emit, follow, said, asked, reaches, routes };
+module.exports = { listen: (heard, no) => { listener = heard; refuse = no; }, changed, sentPictures, emit, follow, said, asked, reaches, routes };
