@@ -147,7 +147,7 @@ function buildServer(connection = { open: true, who: "Gemini" }) {
     { text: z.string(), more: z.boolean().optional().describe("true if you are still working after this message") },
     async ({ text, more }) => {
       const shown = await send("say", text, connection.who);
-      if (!more) send("say", "[done]");
+      if (!more) send("say", "[done]", connection.who);
       return shown;
     });
   server.tool("run_script", "Run a Luau script in the game. It runs right away and returns the result, unless the user turned that off: then it says it is waiting, and they must tap Run", { code: z.string().max(60000) },
@@ -325,7 +325,19 @@ function handle({ text, model, modelId, chat, history, wake, stop, from }) {
 }
 app.post(`/message/${SECRET}`, (req, res) => res.send(takeMessage(req.body)));
 const codex = require("./codex")(app, SECRET, chatApp, () => { stopUntil = 0; });
-chatApp.routes(app, takeMessage, playing, codex);
+const team = require("./teamwork")(chatApp, (ai, text, t) => {
+  stopUntil = 0;
+  const pick = t.models[ai] || {};
+  if (ai === "codex") codex.message({ text, chat: t.chat, team: true, model: pick.id, effort: pick.effort, history: t.history }).catch((e) => console.error("Codex:", e.message));
+  else if (ai === "gemini") agent.take(text, "gemini", t.chat, t.history, pick.id);
+  else deliver(text, "opus", true);
+}, (ai, chat) => {
+  if (ai === "codex") codex.stop(chat, true);
+  else if (ai === "gemini") agent.take("stop", "gemini");
+  else pressStop();
+});
+chatApp.listen(team.heard);
+chatApp.routes(app, takeMessage, playing, codex, team);
 
 app.post(`/result/${SECRET}`, (req, res) => {
   const { id, text } = req.body;

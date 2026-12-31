@@ -23,7 +23,7 @@ module.exports = (app, SECRET, chatApp, fresh) => {
   const tell = () => { if (state() !== shown) { shown = state(); chatApp.emit("codex", { state: shown, chat: "other" }); } };
   const end = (job, text) => {
     if (text) chatApp.emit("ai", { text, who: "Codex", chat: job.chat });
-    chatApp.emit("done", { chat: job.chat });
+    chatApp.emit("done", { chat: job.chat, who: "Codex" });
   };
 
   // Gives back a problem to show, or nothing
@@ -48,9 +48,9 @@ module.exports = (app, SECRET, chatApp, fresh) => {
     }
   }
 
-  async function message({ text, chat, key, model, effort, history }) {
+  async function message({ text, chat, key, model, effort, history, team }) {
     fresh();
-    chatApp.asked(text, chat, key);
+    if (!team) chatApp.asked(text, chat, key); // team mode already showed the message
     const pick = models.find((m) => m.id === model) || models[0];
     const job = {
       id: nextId++, chat, text, at: Date.now(), model: pick.id, effort: pick.efforts.includes(effort) ? effort : pick.effort,
@@ -65,10 +65,10 @@ module.exports = (app, SECRET, chatApp, fresh) => {
       if (problem && !ready()) { const i = jobs.indexOf(job); if (i >= 0) { jobs.splice(i, 1); end(job, problem); } }
     }
   }
-  function stop(chat) {
+  function stop(chat, quiet) {
     for (const job of jobs.filter((j) => j.chat === chat)) jobs.splice(jobs.indexOf(job), 1);
     if (running && running.job.chat === chat) { running.cancel = true; poke(); }
-    chatApp.emit("done", { chat });
+    if (!quiet) chatApp.emit("done", { chat });
   }
 
   setInterval(() => {

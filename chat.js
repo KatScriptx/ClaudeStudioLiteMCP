@@ -10,8 +10,10 @@ let nextId = 1;
 let chat = "other"; // the app's chat that is being worked on. "plugin" when the message came from the plugin
 let lastLook = 0;
 
+let listener = null; // team mode hears everything, and may hold back a "done"
 function emit(kind, data = {}) {
   const event = { id: nextId++, kind, chat, at: Date.now(), ...data };
+  if (listener && listener(event)) return event;
   events.push(event);
   if (events.length > 600) events.shift();
   for (const wake of [...waiters]) wake();
@@ -53,7 +55,7 @@ function follow(server, connection) {
         const content = (result && result.content) || [];
         const text = (content.find((c) => c.type === "text") || {}).text || "";
         const bad = Boolean(result && result.isError) || (BAD.test(text) && !text.startsWith("Script error: INFO"));
-        emit("end", { chat: at, step: step.id, bad, note: bad ? text.slice(0, 300) : undefined });
+        emit("end", { chat: at, who: connection.who, step: step.id, bad, note: bad ? text.slice(0, 300) : undefined });
         if (SHOW.includes(name)) {
           for (const image of content.filter((c) => c.type === "image").slice(0, 2)) {
             const id = crypto.randomUUID();
@@ -64,7 +66,7 @@ function follow(server, connection) {
         }
         return result;
       } catch (e) {
-        emit("end", { chat: at, step: step.id, bad: true, note: String(e.message).slice(0, 300) });
+        emit("end", { chat: at, who: connection.who, step: step.id, bad: true, note: String(e.message).slice(0, 300) });
         throw e;
       }
     });
@@ -73,7 +75,7 @@ function follow(server, connection) {
 
 // Everything that is said in the plugin's chat box also goes to the app
 function said(text, who) {
-  if (text === "[done]") emit("done");
+  if (text === "[done]") emit("done", { who });
   else if (text.startsWith("[status]")) emit("status", { text: text.slice(8) });
   else emit("ai", { text, who });
 }
@@ -103,7 +105,7 @@ async function geminiModels() {
   return { list, usual };
 }
 
-function routes(app, take, playing, codex) {
+function routes(app, take, playing, codex, team) {
   const guard = app.passwordGuard;
   app.get("/api/chat/models", guard(async (req, res) => {
     const { list, usual } = await geminiModels();
@@ -133,7 +135,10 @@ function routes(app, take, playing, codex) {
     if (typeof text !== "string" || !text.trim() || text.length > 12000) return res.status(400).json({ error: "Type a message first (up to 12000 characters)" });
     if (!/^[\w-]{1,60}$/.test(String(where || ""))) return res.status(400).json({ error: "Reload the app and try again" });
     const own = String(key || "").slice(0, 60);
-    if (model === "codex") {
+    if (model === "team") {
+      if (text.trim().toLowerCase() === "stop") { team.stop(where); emit("done", { chat: where }); }
+      else team.message(req.body, where, own).catch((e) => console.error("Team:", e.message));
+    } else if (model === "codex") {
       if (text.trim().toLowerCase() === "stop") codex.stop(where);
       else codex.message({ text, chat: where, key: own, model: modelId, effort, history }).catch((e) => console.error("Codex:", e.message));
     } else take({ text, model: model === "gemini" ? "gemini" : "opus", modelId, chat: where, history }, { where, key: own });
@@ -146,4 +151,4 @@ function routes(app, take, playing, codex) {
   }));
 }
 
-module.exports = { emit, follow, said, asked, reaches, routes };
+module.exports = { listen: (heard) => { listener = heard; }, emit, follow, said, asked, reaches, routes };
