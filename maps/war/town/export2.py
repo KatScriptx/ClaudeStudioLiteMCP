@@ -39,7 +39,7 @@ for name, t in TOWNS.items():
     L.append("}, streets = {%s}}," % ",".join(T([round(v) for v in s]) for s in t.S))
     near = lambda x, z, r: [p[6] for p in sorted(PL, key=lambda p: hypot(p[1] - x, p[3] - z)) if p[0] in KINDS and KINDS[p[0]].get("posts") and hypot(p[1] - x, p[3] - z) < r][:4]
     bell = next(((p[1], p[2], p[3]) for p in PL if p[0] == "Church"), None); q = lambda h: "{%s}" % ", ".join('"%s"' % a for a in h)
-    B.append('{name = "%s", folder = "%s", at = {%g, %g}, y = %g, guards = {%s},' % (name, name, 400 + cx, cz, round(ground(*t.start)) - 9, ", ".join('{%g, %g, "%s"}' % g for g in t.guards)))
+    B.append('{name = "%s", folder = "%s", at = {%g, %g}, y = %g, guards = {%s},' % (name, name, 400 + cx, cz, round(ground(*t.flag)) - 9, ", ".join('{%g, %g, "%s"}' % g for g in t.guards)))
     sh = []
     for s in t.shooters:
         h = [s[0] + " 1"] if isinstance(s[0], str) else near(*s[0], 52); assert h, (name, s)
