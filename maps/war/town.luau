@@ -16,6 +16,12 @@ local LOOK = {
 	pane = {M.Glass, {70, 88, 100}, 0.35}, iron = {M.Metal, {70, 72, 76}}, hay = {M.Fabric, {142, 120, 80}}, cloth = {M.Fabric, {110, 58, 50}}, clothL = {M.Fabric, {150, 144, 128}}, bag = {M.Fabric, {108, 114, 98}}, bagD = {M.Fabric, {92, 98, 84}},
 	glow = {M.Neon, {255, 190, 110}}, earth = {M.Ground, {84, 69, 54}}, gold = {M.Metal, {140, 114, 64}},
 }
+-- more lanterns: x, y, z in the building, length of its rope, how far it shines
+local EXTRA = {
+	Church = {{0, 15, 12, 20, 34}, {0, 15, -9, 20, 34}, {0, 15, 34.5, 4.5, 24}, {0, 35, 34.5, 4.5, 22}, {5, 50, 38, 6, 22}},
+	Mill = {{3.5, 7.4, 2, 1.4, 20}, {-2, 17, 2, 3.8, 20}, {2, 29, 2, 4.5, 20}},
+	HouseB = {{3, 9, 4, 1.8, 20}}, HouseC = {{-2, 9, 2, 1.8, 20}}, HouseA = {{0, 19.5, 3, 2, 20}}, Bakery = {{1, 9, 1, 1.8, 20}}, Cottage = {{2, 9, 0, 2, 20}},
+}
 local HARD = {Roof = M.RoofShingles, Base = M.Cobblestone, FloorUp = M.WoodPlanks, Ramp = M.WoodPlanks, Bags = M.Fabric, Hay = M.Fabric, Barrel = M.Wood, Crate = M.Wood, Cart = M.Wood, Table = M.Wood, Bed = M.Wood, Pew = M.Wood, Shelf = M.Wood, Lamp = M.Metal, Bell = M.Metal}
 local BIG = {Hall = true, Inn = true, Church = true, Bakery = true, HouseA = true, HouseB = true, HouseC = true, Cottage = true, RuinA = true, RuinB = true, Barn = true, Mill = true}
 local history = game:GetService("ChangeHistoryService")
@@ -130,6 +136,14 @@ local function build()
 		for _, l in d.lights do
 			local p = new("Part", {Name = "Light", Size = Vector3.one * 0.2, CFrame = cf * CFrame.new(v(l[1])), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false}, f)
 			new("PointLight", {Color = Color3.fromRGB(255, 178, 100), Range = l[2] * 1.3, Brightness = l[3] * 0.4, Shadows = k == "Lamp"}, p)
+		end
+		for _, l in EXTRA[k] or {} do
+			local at = cf * CFrame.new(l[1], l[2], l[3])
+			for _, b in {{0, 0.7, 0.5, "glow"}, {0.45, 0.2, 0.75, "iron"}, {-0.42, 0.16, 0.7, "iron"}, {0.5 + l[4] / 2, l[4], 0.08, "iron"}} do
+				new("Part", {Name = "Lantern", Size = Vector3.new(b[3], b[2], b[3]), CFrame = at * CFrame.new(0, b[1], 0), Material = LOOK[b[4]][1], Color = Color3.fromRGB(table.unpack(LOOK[b[4]][2])), Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false}, f)
+			end
+			local p = new("Part", {Name = "Light", Size = Vector3.one * 0.2, CFrame = at, Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false}, f)
+			new("PointLight", {Color = Color3.fromRGB(255, 178, 100), Range = l[5], Brightness = 0.45}, p)
 		end
 		if k == "Sign" then
 			for _, side in {1, -1} do
