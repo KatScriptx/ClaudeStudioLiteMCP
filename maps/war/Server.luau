@@ -33,7 +33,14 @@ local function ready(player)
 		back[player] = nil
 		if to then
 			if player.RequestStreamAroundAsync then task.spawn(pcall, player.RequestStreamAroundAsync, player, to.Position) end
-			task.delay(0.2, function() if c.Parent and human.Health > 0 then c:PivotTo(to + Vector3.new(0, 3.2, 0)) end end)
+			task.spawn(function() -- the game can still put you on the start pad a moment later: then again
+				for _ = 1, 12 do
+					local r = c:FindFirstChild("HumanoidRootPart")
+					if not c.Parent or human.Health <= 0 then return end
+					if r and (r.Position - to.Position).Magnitude > 60 then c:PivotTo(to + Vector3.new(0, 3.2, 0)) end
+					task.wait(0.15)
+				end
+			end)
 		end
 		guns[player] = {ammo = S.Magazine, last = 0}
 		c:WaitForChild("Humanoid").BreakJointsOnDeath = false
