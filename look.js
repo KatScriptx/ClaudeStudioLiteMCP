@@ -159,6 +159,7 @@ exports.tool = (server, send) => {
 exports.routes = (app, SECRET) => {
   app.post(`/played/${SECRET}`, express.json({ limit: "200kb" }), (req, res) => {
     const log = Array.isArray((req.body || {}).log) ? req.body.log.slice(0, 40).map((t) => String(t).slice(0, 4000)) : [];
+    lastPlay = Date.now(); // it can't ask for work while it plays the steps
     if (waiting && waiting.played) finish({ frames: waiting.frames, log });
     res.sendStatus(200);
   });
