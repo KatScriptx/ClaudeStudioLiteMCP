@@ -91,6 +91,7 @@ gui.Parent = player:WaitForChild("PlayerGui")
 local function make(class, props, parent) local o = Instance.new(class) for k, v in props do o[k] = v end o.Parent = parent or gui return o end
 local dot = make("Frame", {Size = UDim2.fromOffset(4, 4), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(225, 222, 210), BackgroundTransparency = 0.35, BorderSizePixel = 0})
 make("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
+make("UIStroke", {Color = Color3.fromRGB(15, 15, 15), Transparency = 0.3, Thickness = 1}, dot)
 local mark = make("Frame", {Size = UDim2.fromOffset(26, 26), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false})
 for _, r in {45, -45} do for _, o in {-1, 1} do
 	local a = rad(r)
@@ -324,7 +325,10 @@ Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	aimK = math.clamp(aimK + (aiming and dt or -dt) / S.AimTime, 0, 1)
 	local a = smooth(aimK)
 	cam.FieldOfView = S.FieldOfView + (S.AimFieldOfView - S.FieldOfView) * a + (running and going and 4 or 0) * (1 - a)
-	dot.Visible = a < 0.3
+	-- the dot is where the bullet goes, also when the rifle sways
+	local spot = cam:WorldToViewportPoint(cam.CFrame.Position + (cam.CFrame * CFrame.identity:Lerp(gunTurn(), a)).LookVector * 200)
+	dot.Position = UDim2.fromOffset(spot.X, spot.Y)
+	dot.BackgroundTransparency = 0.35 * (1 - a)
 	-- the bolt and reloading. hand: how much the right hand is on the bolt
 	local open, slide, hand, low, roll, showClip, clipDown = 0, 0, 0, 0, 0, false, 0
 	local function once(name, at, u) if u >= at and not marks[name] then marks[name] = true play(name) end end
