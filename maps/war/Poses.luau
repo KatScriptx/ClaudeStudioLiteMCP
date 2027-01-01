@@ -7,12 +7,24 @@ local sin, exp, clamp, pi = math.sin, math.exp, math.clamp, math.pi
 local function hump(x) return x > 0 and x < 1 and sin(x * pi) or 0 end -- up and down again
 local function flat(x) return x > 0 and x < 1 and clamp(math.min(x, 1 - x) * 5, 0, 1) or 0 end -- quickly up, stays, down
 
+-- a damped spring: eases in and out. loose below 1 goes a bit too far and comes back
+local function spring(e, name, want, fast, loose, dt)
+	local v = e.speeds[name] or 0
+	for _ = 1, 2 do
+		local h = dt / 2
+		v += ((want - e.s[name]) * fast * fast - v * 2 * loose * fast) * h
+		e.s[name] += v * h
+	end
+	e.speeds[name] = v
+end
+local function wrap(a) return (a + pi) % (2 * pi) - pi end
+
 local function add(c)
 	if list[c] or not c:IsA("Model") then return end
 	local root, torso, rifle, human = c:FindFirstChild("HumanoidRootPart"), c:FindFirstChild("Torso"), c:FindFirstChild("Rifle"), c:FindFirstChildOfClass("Humanoid")
 	local j = root and torso and rifle and {R = root:FindFirstChild("RootJoint"), N = torso:FindFirstChild("Neck"), RS = torso:FindFirstChild("Right Shoulder"), LS = torso:FindFirstChild("Left Shoulder"), RH = torso:FindFirstChild("Right Hip"), LH = torso:FindFirstChild("Left Hip"), G = rifle:FindFirstChild("RifleJoint", true)}
 	if not (j and human and j.R and j.N and j.RS and j.LS and j.RH and j.LH and j.G) then return end
-	local e = {j = j, root = root, s = Pose.rest(), hitAt = 0, before = human.Health, shut = {}, open = {}}
+	local e = {j = j, root = root, s = Pose.rest(), hitAt = 0, before = human.Health, speeds = {}, rate = 0, shut = {}, open = {}}
 	e.s.t = math.random() * 9
 	if c ~= me.Character then -- you can hear others coming
 		local d = S.Sounds.step
@@ -29,6 +41,7 @@ end
 
 game:GetService("RunService").PreSimulation:Connect(function(dt)
 	local now = os.clock()
+	dt = math.min(dt, 1 / 20)
 	for c, e in list do
 		if not c.Parent then list[c] = nil continue end
 		local s = e.s
@@ -42,14 +55,28 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 		if math.abs(head) > 1.75 then back, head = -1, head - math.sign(head) * pi end
 		go("heading", head, 9)
 		-- he leans into starting, braking and turning
-		e.smooth = (e.smooth or flatV):Lerp(flatV, 1 - exp(-dt * 5))
-		local push = flatV - e.smooth
-		go("leanF", clamp(-push.Z * 0.035, -0.3, 0.3), 9)
-		go("leanR", clamp(-push.X * 0.035, -0.28, 0.28), 9)
-		go("glance", c:GetAttribute("Glance") or 0, 5)
+		local worldV = Vector3.new(v.X, 0, v.Z)
+		e.smooth = (e.smooth or worldV):Lerp(worldV, 1 - exp(-dt * 5))
+		local push = e.root.CFrame:VectorToObjectSpace(worldV - e.smooth)
+		spring(e, "leanF", clamp(-push.Z * 0.035, -0.3, 0.3), 9, 0.75, dt)
+		spring(e, "leanR", clamp(-push.X * 0.05, -0.36, 0.36), 9, 0.7, dt)
+		-- turning: the eyes go first, then the shoulders, and the feet come last
+		local l = e.root.CFrame.LookVector
+		local yaw = math.atan2(-l.X, -l.Z)
+		e.rate += (wrap(yaw - (e.yaw or yaw)) / math.max(dt, 1 / 240) - e.rate) * (1 - exp(-dt * 12))
+		e.yaw = yaw
+		local aimAt = c:GetAttribute("Look")
+		local lead = aimAt and -wrap(aimAt - yaw) or clamp(-e.rate * 0.12, -0.6, 0.6) -- to the right is plus
+		if s.dead > 0.1 then lead = 0 end
+		local big = clamp((math.abs(lead) - 0.3) / 0.5, 0, 1)
+		local glance = c:GetAttribute("Glance") or 0
+		spring(e, "glance", clamp(glance + (lead - glance) * big, -1.3, 1.3), 15, 0.8, dt)
+		spring(e, "twist", clamp(lead * 0.6, -0.85, 0.85), 10.5, 0.75, dt)
 		local charging = c:GetAttribute("Charging") and 1 or 0
 		s.t += dt
-		go("walk", clamp(speed / 5, 0, 1), 10)
+		-- turning on the spot: small steps, he doesn't spin like a plate
+		local shuffle = speed < 2 and clamp((math.abs(e.rate) - 0.6) / 4, 0, 0.55) or 0
+		go("walk", math.max(clamp(speed / 5, 0, 1), shuffle), 10)
 		go("run", clamp((speed - 8) / 6, 0, 1), 8)
 		go("crouch", stance == "Crouch" and 1 or 0, 11)
 		go("prone", stance == "Prone" and 1 or 0, 9)
@@ -59,7 +86,7 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 		go("pitch", c:GetAttribute("Pitch") or 0, 14)
 		-- the steps fit the speed, so the feet don't slide
 		local before = math.floor(s.phase / pi)
-		s.phase += back * speed * dt * (1.15 - 0.33 * s.run)
+		s.phase += back * speed * dt * (1.15 - 0.33 * s.run) + (shuffle > 0 and math.abs(e.rate) * dt * 2.2 or 0)
 		if e.sound and speed > 2 and math.floor(s.phase / pi) ~= before then
 			e.sound.Volume = clamp(speed / 15, 0.25, 1) * 0.8
 			e.sound.TimePosition = 0

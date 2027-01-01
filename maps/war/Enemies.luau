@@ -10,6 +10,7 @@ folder.Name = "Enemies" folder.Parent = workspace
 local FLAT = Vector3.new(1, 0, 1)
 local rng = Random.new()
 local list = {}
+local function wrap(a) return (a + math.pi) % (2 * math.pi) - math.pi end
 local function between(r) return rng:NextNumber(r[1], r[2]) end
 
 -- rays that only see the world, not soldiers
@@ -418,7 +419,7 @@ local function spawnOne(n)
 	pcall(function() root:SetNetworkOwner(nil) end)
 	local now = os.clock()
 	local e = {model = m, human = human, root = root, stance = "Stand", aiming = false, aware = false, sees = false, spot = root.Position, seenAt = now, spotSince = now, anchor = root.Position,
-		scares = 0, scaredAt = 0, want = Vector3.zero, pace = 0, vel = Vector3.zero, turn = 0, hip = 0, glance = 0, glanceAt = 0, seed = rng:NextNumber(0, 500), streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0}
+		scares = 0, scaredAt = 0, want = Vector3.zero, pace = 0, vel = Vector3.zero, turn = 0, hip = 0, look = root.Orientation.Y / 180 * math.pi, sent = 99, sentAt = 0, sharp = 0, dip = 1, turnA = 0, glance = 0, glanceAt = 0, seed = rng:NextNumber(0, 500), streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0}
 	table.insert(list, e)
 	local before = 100
 	human.HealthChanged:Connect(function(h)
@@ -486,24 +487,41 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 	dt = math.min(dt, 0.1)
 	for _, e in list do
 		if not alive(e) then continue end
-		-- speeding up takes a moment, braking is a bit faster
+		-- where he wants to look: at you, or where he wants to run. His eyes and shoulders go there first, his legs follow
+		local to = e.face and (e.sees and e.aiming and e.target and body(e.target) or e.face)
+		if typeof(to) == "Instance" then to = to.Position end
+		local toWay = to and (to - e.root.Position) * FLAT
+		local wish = toWay and toWay.Magnitude > 1 and toWay or not to and e.pace > 0 and e.want.Magnitude > 0.1 and e.want or nil
+		if wish then
+			local yaw = math.atan2(-wish.X, -wish.Z)
+			if math.abs(wrap(yaw - e.look)) > 0.7 and not e.aiming then e.sharp = 1 end
+			e.look = yaw
+			if math.abs(wrap(yaw - e.sent)) > 0.05 and os.clock() - e.sentAt > 0.05 then e.sent, e.sentAt = yaw, os.clock() e.model:SetAttribute("Look", yaw) end
+		end
+		e.sharp *= math.exp(-dt * 1.3)
+		-- running into a sharp turn: he drops some speed, and his weight carries him a bit further the old way
 		local goal = e.want * e.pace
-		e.vel = e.vel:Lerp(goal, 1 - math.exp(-dt * (goal.Magnitude < e.vel.Magnitude and 7.5 or 4.6)))
+		local now = e.vel.Magnitude
+		local bend = now > 2 and goal.Magnitude > 0.5 and math.acos(math.clamp(e.vel.Unit:Dot(goal.Unit), -1, 1)) or 0
+		local dip = 1 - 0.42 * math.clamp((bend - 0.3) / 1.1, 0, 1)
+		e.dip += (dip - e.dip) * (1 - math.exp(-dt * (dip < e.dip and 12 or 3))) -- fast down, slowly back up
+		goal *= e.dip
+		local grip = goal.Magnitude < now and 7.5 or 4.6 -- speeding up takes a moment, braking is a bit faster
+		e.vel = e.vel:Lerp(goal, 1 - math.exp(-dt * grip * (1 - 0.25 * math.clamp(bend / 1.4, 0, 1))))
 		local speed = e.vel.Magnitude
 		if speed > 0.35 then e.human.WalkSpeed = speed e.human:Move(e.vel.Unit) else e.human:Move(Vector3.zero) end
 		-- down and up little by little
 		e.hip += (LOW[e.stance] - e.hip) * (1 - math.exp(-dt * 8))
 		if math.abs(e.human.HipHeight + e.hip) > 0.01 then e.human.HipHeight = -e.hip end
-		-- turning: starts slow, gets faster, ends soft
-		local to = e.face and (e.sees and e.aiming and e.target and body(e.target) or e.face)
-		if typeof(to) == "Instance" then to = to.Position end
-		local way = to and (to - e.root.Position) * FLAT or e.vel
-		if way.Magnitude > 1 then
-			local l = e.root.CFrame.LookVector
-			local off = math.atan2(l.X * way.Z - l.Z * way.X, l.X * way.X + l.Z * way.Z) -- how far he still has to turn, to the right
-			e.turn = math.clamp(e.turn + (off * 95 - e.turn * 17) * dt, -8, 8)
-		else e.turn *= math.exp(-dt * 10) end
-		if math.abs(e.turn) > 0.01 then e.root.CFrame *= CFrame.Angles(0, -e.turn * dt, 0) end
+		-- turning is a spring: it eases in and out, and after a sharp turn he goes a few degrees too far and settles
+		local feet = not to and speed > 1 and math.atan2(-e.vel.X, -e.vel.Z) or e.look
+		local l = e.root.CFrame.LookVector
+		local off = wrap(feet - math.atan2(-l.X, -l.Z))
+		local w = e.aiming and 9 or 7.5
+		local soft = e.aiming and 1 or 1.02 - 0.22 * math.min(1, e.sharp * 1.3)
+		e.turnA += (off * w * w - e.turn * 2 * soft * w - e.turnA) * (1 - math.exp(-dt * 14))
+		e.turn += e.turnA * dt
+		if math.abs(e.turn) > 0.01 then e.root.CFrame *= CFrame.Angles(0, e.turn * dt, 0) end
 		-- the head looks at you while he runs somewhere else, or around when he is calm
 		e.glanceAt -= dt
 		if e.glanceAt < 0 then
@@ -518,7 +536,7 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 			if math.abs(g - e.glance) > 0.08 then e.glance = g e.model:SetAttribute("Glance", g) end
 		end
 		if e.aiming and to then
-			local pitch = math.atan2(to.Y - e.root.Position.Y, math.max(way.Magnitude, 1))
+			local pitch = math.atan2(to.Y - e.root.Position.Y, math.max(toWay.Magnitude, 1))
 			if math.abs((e.model:GetAttribute("Pitch") or 0) - pitch) > 0.02 then e.model:SetAttribute("Pitch", pitch) end
 		end
 	end

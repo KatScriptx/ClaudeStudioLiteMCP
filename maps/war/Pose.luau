@@ -39,6 +39,9 @@ function Pose.solve(s)
 	-- the body
 	local yaw = rad(38) * aim * (1 - charge) + rad(52) * charge - rad(34) * push + rad(9) * swing * walk * (1 - aim) * (1 - charge)
 	yaw *= up
+	local hips = yaw -- the legs follow this, the shoulders are further in a turn
+	local twist = s.twist * up
+	yaw += twist
 	local lean = s.leanF + (rad(7) * walk + rad(13) * run) * (1 - aim * 0.8) + rad(20) * charge + rad(22) * push + rad(24) * crouch * (1 - aim * 0.6) + rad(5) * aim + breath * rad(1) * (1 - walk)
 	lean = lean * up - rad(16) * s.flinch * up
 	local roll = (s.leanR + rad(3) * swing * walk + s.flinch * rad(9) * s.side) * up
@@ -49,7 +52,9 @@ function Pose.solve(s)
 
 	-- the head looks where the soldier looks, and lies on the rifle when aiming
 	local look = s.pitch * up
-	local turn = -s.glance * (1 - aim) * (1 - charge)
+	local free = (1 - aim) * (1 - charge)
+	local turn = -s.glance * free - twist * (1 - free)
+	local gaze = A(0, -twist, 0) -- the rifle points where the shoulders go
 	local H = A(look - rad(10) * charge + rad(8) * aim * -1, turn, 0) * A(0, 0, -rad(13) * aim)
 	local N = dead > 0 and A(rad(-12), rad(38), rad(14)) or (prone > 0.5 and back * A(0, 0, 0) or back * H)
 	N += V(0.05 * aim, -0.05 * aim - 0.12 * crouch, -0.1 * charge - 0.12 * crouch)
@@ -58,9 +63,9 @@ function Pose.solve(s)
 	local ready = hold(V(0.8, -0.5 + breath * 0.02, -0.75), V(-0.8, 0.38, -0.46))
 	local running = hold(V(0.74, -0.4, -0.84) + V(0.05 * swing, 0.1 * abs(lift), 0), V(-0.64, 0.7, -0.32))
 	local hide = hold(V(0.62, -0.62, -0.95), V(-0.38, 0.9, -0.2))
-	local ahead = back * V(0, sin(look), -cos(look))
+	local ahead = back * gaze * V(0, sin(look), -cos(look))
 	local aiming = hold(V(0.05, 1.0, -0.86), ahead, back * V(0, 1, 0))
-	local low = back * V(0, mix(0.1, 0.02, push), -1)
+	local low = back * gaze * V(0, mix(0.1, 0.02, push), -1)
 	local charging = hold(V(0.66, -0.5, -0.74) + back * V(0, 0.06 * lift, 0) + low * (1.05 * push), low, back * V(0, 1, 0))
 	local G = ready:Lerp(running, max(run, walk * 0.3)):Lerp(hide, crouch):Lerp(aiming, max(aim, prone)):Lerp(charging, charge)
 	local fore = mix(mix(mix(1.45, 1.5, run), 1.2, crouch), 1.3, max(aim, charge))
@@ -74,7 +79,8 @@ function Pose.solve(s)
 	if dead > 0 then RA, LA = RA:Lerp(A(rad(-8), 0, rad(58)), dead), LA:Lerp(A(rad(-6), 0, rad(-96)), dead) end
 
 	-- the legs stay under the soldier when the body turns or leans. The one in the air gets lifted
-	local stand = back * A(0, -yaw * 0.55 * (1 - walk) - s.heading * 0.85, 0)
+	-- leaning into a turn goes through the whole body, down to the feet
+	local stand = back * A(-s.leanF * 0.4, 0, s.leanR * 0.85 * up) * A(0, -hips * 0.55 * (1 - walk) - s.heading * 0.85 - twist * 0.15, 0)
 	local big = rad(mix(30, 47, run)) * walk
 	local function leg(side)
 		local k = swing * side
@@ -93,5 +99,5 @@ function Pose.solve(s)
 	return {R = joint(FLAT, M), N = joint(FLAT, N), RS = joint(RIGHT, RA), LS = joint(LEFT, LA), RH = joint(RIGHT, leg(1)), LH = joint(LEFT, leg(-1)), G = Pose.Base:Inverse() * G}
 end
 -- a soldier who does nothing
-function Pose.rest() return {aim = 0, run = 0, walk = 0, crouch = 0, prone = 0, charge = 0, push = 0, dead = 0, leanF = 0, leanR = 0, glance = 0, heading = 0, phase = 0, t = 0, pitch = 0, flinch = 0, side = 1, bolt = 0, load = 0, slide = 0} end
+function Pose.rest() return {aim = 0, run = 0, walk = 0, crouch = 0, prone = 0, charge = 0, push = 0, dead = 0, leanF = 0, leanR = 0, glance = 0, twist = 0, heading = 0, phase = 0, t = 0, pitch = 0, flinch = 0, side = 1, bolt = 0, load = 0, slide = 0} end
 return Pose
