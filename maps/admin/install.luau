@@ -9,6 +9,7 @@ end
 local RS, SSS, SP, Store = game.ReplicatedStorage, game.ServerScriptService, game.StarterPlayer.StarterPlayerScripts, game.ServerStorage
 local src = {}
 for _, f in {"PetKinds", "GameEvents", "PetShine", "TradeHub", "EventServer", "AdminServer", "EventShow", "AdminPanel"} do src[f] = get(f .. ".luau") end
+if test then src.AdminPanel = get("test/AdminPanel_test.luau") end
 src.TrapServer = get(test and "test/TrapServer_test.luau" or "TrapServer.luau")
 if not Store:FindFirstChild("Backup_BeforeAdmin") then
 	local f = Instance.new("Folder")

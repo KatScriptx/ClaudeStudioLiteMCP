@@ -9,7 +9,7 @@ local remote, eventState = RS:WaitForChild("AdminFunction"), RS:WaitForChild("Ev
 local window = gui:WaitForChild("Window")
 local pop = window:WaitForChild("Pop")
 local P = {}
-for _, n in ipairs({"Tab", "Big", "Card", "Player", "Panel", "Search"}) do P[n] = script:WaitForChild(n) end
+for _, n in ipairs({"Tab", "Big", "Card", "Player", "Panel", "Search"}) do P[n] = script:WaitForChild(n) P[n].Parent = nil end
 local WHITE, INK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local FONT = pop:WaitForChild("Title").FontFace
 local GREEN, YELLOW, RED, GREY, DARK = {"C9FF92", "66E63C", "2FB21F"}, {"FFF08A", "FFC93A", "F59A12"}, {"FF7A6B", "F0352B", "B81414"}, {"9AA8C4", "6B7A9C", "4A5878"}, {"3A4A66", "2C3A54", "222D44"}
@@ -121,7 +121,7 @@ local draw
 local noteBox = P.Panel:Clone()
 noteBox.Name, noteBox.Position, noteBox.Size = "Note", UDim2.fromOffset(769, 838), UDim2.fromOffset(782, 84)
 noteBox.Parent = pop
-local note = label(noteBox, "Tap a player, then give him something", 391, 42, 740, 60, 28)
+local note = label(noteBox, "Tap a player, then give them something", 391, 42, 740, 60, 28)
 local busy = false
 local function call(...)
 	if busy then return end
@@ -213,7 +213,7 @@ button(give, "Take", 672, 290, 166, 72, RED, 32, function() typedCall(-1) end)
 make("Frame", {BackgroundColor3 = INK, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(391, 360), Size = UDim2.fromOffset(782, 4), ZIndex = 8}, give)
 picture(give, "rbxassetid://70982472555300", 76, 458, 120)
 local rebirthText = label(give, "", 330, 434, 350, 50, 34, true)
-label(give, "He keeps his cash and pets", 330, 480, 350, 36, 21, true, Color3.fromHex("C9D6EE"))
+label(give, "They keep their cash and pets", 330, 480, 350, 36, 21, true, Color3.fromHex("C9D6EE"))
 button(give, "-1", 580, 458, 110, 84, RED, 36, function() call("rebirth", chosen, -1) end)
 button(give, "+1", 702, 458, 110, 84, GREEN, 36, function() call("rebirth", chosen, 1) end)
 
