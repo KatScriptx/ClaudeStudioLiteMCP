@@ -1,6 +1,8 @@
 # runs kit + kinds, and makes the Blender objects: Kind_tone_R_G_B. ONLY: a list of kinds, or nothing for all
 import re
 exec(compile(open("kit.py").read(), "kit", "exec")); exec(compile(open("kinds.py").read(), "kinds", "exec"))
+import os
+if os.path.exists("kinds2.py"): exec(compile(open("kinds2.py").read(), "kinds2", "exec"))
 def objects(only=None, off=None):
     out = []
     for k, d in KINDS.items():

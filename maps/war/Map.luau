@@ -103,8 +103,10 @@ while true do
 	task.wait(shade.Visible and 0.5 or 1)
 	if not shade.Visible then continue end
 	layout()
-	local town = workspace:FindFirstChild("Town")
-	for name, f in flags do f[1].BackgroundColor3 = (f[2] > 0 or name == "Millbrook" and town and town:GetAttribute("Captured")) and BLUE or RED end
+	for name, f in flags do
+		local town = workspace:FindFirstChild(name == "Millbrook" and "Town" or name)
+		f[1].BackgroundColor3 = (f[2] > 0 or town and town:GetAttribute("Captured")) and BLUE or RED
+	end
 	for _, q in Players:GetPlayers() do
 		if q == player then continue end
 		friends[q] = friends[q] or mark(BLUE, 18)

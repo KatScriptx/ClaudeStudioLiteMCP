@@ -40,7 +40,7 @@ return {
 	-- the truck. Studs per second on a road, on grass and in mud
 	Truck = {
 		Speed = 62, Grass = 46, Mud = 27, Gas = 26, Brake = 48, Sea = -27,
-		Homes = {{-292, 1155, -76}, {471, 231, -135}}, -- x, z and turn: at the town, and behind your trench
+		Homes = {{-292, 1155, -76}, {471, 231, -135}, {1508, 1650, 153}, {-484, -1138, -72}, {1088, -1680, 98}}, -- x, z and turn: at Millbrook, behind your trench, Port Ashford, Grauwald, Steinfels
 		Return = 45, -- seconds alone before it is back at its place
 	},
 	-- the map: name, x, z, 1 is yours and -1 is theirs

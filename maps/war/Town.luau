@@ -1,10 +1,9 @@
--- The old town on your screen: the windmill turns, and the battle for the town is at the top: how many are left, where, and "captured"
+-- The towns on your screen: the windmill turns, and the battle for the town you are in is at the top: how many are left, where, and "captured"
 local Run, Tween = game:GetService("RunService"), game:GetService("TweenService")
 local player = game:GetService("Players").LocalPlayer
 local S = require(game:GetService("ReplicatedStorage"):WaitForChild("War"):WaitForChild("Settings"))
-local town = workspace:WaitForChild("Town", 60)
-if not town then return end
-local MID = Vector3.new(-500, 9, 1150)
+local towns = {}
+for _, B in require(game:GetService("ReplicatedStorage").War:WaitForChild("Battles")) do table.insert(towns, {name = B.name, folder = B.folder, mid = Vector3.new(B.at[1], 0, B.at[2]), bell = B.bell, inside = false}) end
 
 -- the text
 local gui = Instance.new("ScreenGui")
@@ -27,11 +26,12 @@ local function show(a, b, time)
 		task.delay(time, function() Tween:Create(t, TweenInfo.new(1.5), {TextTransparency = 1, TextStrokeTransparency = 1}):Play() end)
 	end
 end
--- the bell rings when the town is yours
-local function ring(times)
+-- the church bell rings when the town is yours
+local function ring(t, times)
+	if not t.bell then return end
 	local d = S.Sounds.bell
 	local p = Instance.new("Part")
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size, p.Position, p.Parent = true, false, false, false, 1, Vector3.one, MID + Vector3.new(-57, 53, 16), workspace
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size, p.Position, p.Parent = true, false, false, false, 1, Vector3.one, t.mid + Vector3.new(t.bell[1], t.bell[2], t.bell[3]), workspace
 	for _ = 1, times do
 		local s = Instance.new("Sound")
 		s.SoundId, s.Volume, s.PlaybackSpeed, s.RollOffMinDistance, s.RollOffMaxDistance, s.Parent = d[1], d[2], d[3], 130, 1500, p
@@ -40,34 +40,44 @@ local function ring(times)
 	end
 	task.delay(9, function() p:Destroy() end)
 end
-local inside, done = false, town:GetAttribute("Captured") == true
 local function update()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local d = root and ((root.Position - MID) * Vector3.new(1, 0, 1)).Magnitude or 9999
-	local was = inside
-	inside = d < (inside and 300 or 245)
-	local n = town:GetAttribute("Left")
-	name.Visible, left.Visible = inside and n ~= nil, inside and n ~= nil
-	if not n then return end
-	local taken = town:GetAttribute("Captured") == true
-	name.Text = "MILLBROOK"
-	local hint = town:GetAttribute("Hint") or ""
-	left.Text = taken and "Captured" or n .. (n == 1 and " enemy left" or " enemies left") .. (hint ~= "" and ":  " .. hint or "")
-	left.TextColor3 = taken and Color3.fromRGB(150, 190, 220) or Color3.fromRGB(226, 150, 130)
-	if taken and not done then
-		done = true
-		show("MILLBROOK CAPTURED", "The town is yours", 6)
-		task.spawn(ring, 5)
-	elseif inside and not was and not taken then
-		show("MILLBROOK", "Take the town, street by street", 4)
+	local now
+	for _, t in towns do
+		local town = workspace:FindFirstChild(t.folder)
+		local n = town and town:GetAttribute("Left")
+		if not n then continue end
+		local d = root and ((root.Position - t.mid) * Vector3.new(1, 0, 1)).Magnitude or 9999
+		local was = t.inside
+		t.inside = d < (was and 340 or 290)
+		local taken = town:GetAttribute("Captured") == true
+		if t.done == nil then t.done = taken end
+		if taken and not t.done then
+			t.done = true
+			if t.inside then
+				show(t.name:upper() .. " CAPTURED", "The town is yours", 6)
+				task.spawn(ring, t, 5)
+			end
+		elseif t.inside and not was and not taken then
+			show(t.name:upper(), "Take the town, street by street", 4)
+		end
+		if t.inside then
+			now = true
+			name.Text = t.name:upper()
+			local hint = town:GetAttribute("Hint") or ""
+			left.Text = taken and "Captured" or n .. (n == 1 and " enemy left" or " enemies left") .. (hint ~= "" and ":  " .. hint or "")
+			left.TextColor3 = taken and Color3.fromRGB(150, 190, 220) or Color3.fromRGB(226, 150, 130)
+		end
 	end
+	name.Visible, left.Visible = now == true, now == true
 end
 task.spawn(function() while true do update() task.wait(0.3) end end)
 
 -- the windmill
 local sails, home, angle = {}, nil, 0
 local function look()
-	local f = town:FindFirstChild("Sails")
+	local town = workspace:FindFirstChild("Town")
+	local f = town and town:FindFirstChild("Sails")
 	sails = f and f:GetChildren() or {}
 end
 Run.Heartbeat:Connect(function(dt)

@@ -54,12 +54,18 @@ local function halt(e) e.want, e.pace = Vector3.zero, 0 end
 local BODY = {AgentRadius = GRAY and 1.8 or 1.1, AgentHeight = 5, AgentCanJump = false}
 local wires = {}
 for _, w in GRAY and {} or room.Pass:GetChildren() do if w.Name == "Wire" then table.insert(wires, w) end end
-local town = not GRAY and workspace:FindFirstChild("Town") or nil
-local fences = {}
-if town and room.Pass:FindFirstChild("Town") then for _, w in room.Pass.Town:GetChildren() do if w.Name == "Fence" then table.insert(fences, w) end end end
+local towns = {} -- every town that stands on the island, and its battle
+if not GRAY then for _, B in require(War.Battles) do local f = workspace:FindFirstChild(B.folder) if f then table.insert(towns, {data = B, folder = f, mid = Vector3.new(B.at[1], B.y, B.at[2])}) end end end
+local function townAt(at) for _, t in towns do if ((t.mid - at) * FLAT).Magnitude < 420 then return t end end end
+for _, t in towns do
+	t.fences = {}
+	local f = room.Pass:FindFirstChild(t.data.folder)
+	for _, w in f and f:GetChildren() or {} do if w.Name == "Fence" or w.Name == "Rail" or w.Name == "Net" then table.insert(t.fences, w) end end
+end
 -- barbed wire: bullets go through it, people don't
 local function wired(a, b)
-	for _, w in a.Z > 500 and fences or wires do
+	local near = townAt(a)
+	for _, w in near and near.fences or wires do
 		if (w.Position - a).Magnitude > w.Size.X / 2 + 12 + (b - a).Magnitude then continue end
 		local p, q = w.CFrame:PointToObjectSpace(a), w.CFrame:PointToObjectSpace(b)
 		local t0, t1 = 0, 1
@@ -173,13 +179,13 @@ end
 if not GRAY then
 	for _, p in room.Spots:GetChildren() do table.insert(spots, {key = p, at = p.Position, along = p.CFrame.RightVector, home = true}) end
 end
-local streets = {} -- the cover in the town
-if town then
-	for _, f in town:GetChildren() do
+for _, t in towns do -- the cover in each town
+	t.streets = {}
+	for _, f in t.folder:GetChildren() do
 		for _, p in f:GetChildren() do
 			if p:GetAttribute("Cover") then
 				for _, side in {-1, 1} do for _, x in {-0.3, 0, 0.3} do
-					table.insert(streets, {part = p, key = p, side = side, at = ground((p.CFrame * CFrame.new(x * p.Size.X, 0, side * (p.Size.Z / 2 + 1.7))).Position), home = true})
+					table.insert(t.streets, {part = p, key = p, side = side, at = ground((p.CFrame * CFrame.new(x * p.Size.X, 0, side * (p.Size.Z / 2 + 1.7))).Position), home = true})
 				end end
 			end
 		end
@@ -849,10 +855,10 @@ SS:WaitForChild("WarShot").Event:Connect(function(player, from, to)
 end)
 for i = 1, E.Count do task.delay(E.First, spawnOne, i) end
 
--- The battle for the old town. Three groups: the east street, the square and the church. The screen looks at the attributes of Workspace.Town:
+-- The battle for a town (War.Battles says who stands where). The screen looks at the attributes of its folder:
 -- Left (how many), Hint (where the last ones are) and Captured
-if town and town:FindFirstChild("Posts") then
-	local MID = Vector3.new(-500, 0, 1150)
+local function battle(t)
+	local town, MID, B, streets = t.folder, t.mid, t.data, t.streets
 	local C = S.Town
 	local left = {}
 	local function posts(house) -- its windows, with a place next to each one to hide
@@ -896,9 +902,9 @@ if town and town:FindFirstChild("Posts") then
 	local function add(place, more, hint)
 		nr += 1
 		local id = nr
-		more.town, more.skill, more.damage, more.sight, more.hear = true, C.Skill, C.Damage, more.sight or C.Sight, C.Hear
+		more.town, more.skill, more.damage, more.sight, more.hear = t, C.Skill, C.Damage, more.sight or C.Sight, C.Hear
 		left[id] = hint
-		local e = soldier("Town" .. id, place, more, 30, function()
+		local e = soldier(B.name .. id, place, more, 30, function()
 			left[id] = nil
 			if count() == 0 then captured() end
 		end)
@@ -916,13 +922,14 @@ if town and town:FindFirstChild("Posts") then
 	end
 	-- a soldier in one of these houses. look: what his window should look at
 	local used = {}
-	local function shooter(houses, look, hint, sniper)
+	local function shooter(houses, look, hint, sniper, floor)
 		local best, bestScore, list
 		look = MID + Vector3.new(look[1], 13, look[2])
 		for _, h in houses do
-			if used[h] then continue end
+			if used[h .. (floor or "")] then continue end
 			local all = posts(h)
 			for _, p in all do
+				if floor and p.floor ~= floor then continue end
 				local way = (look - p.peek) * FLAT
 				local score = way.Unit:Dot(p.out) * 30 + rng:NextNumber(0, 25) + (p.floor == 1 and 12 or 0) + (open(p.peek + Vector3.new(0, 4.5, 0), look) and 30 or 0)
 				p.watch = way.Unit:Dot(p.out) > 0.5
@@ -930,7 +937,7 @@ if town and town:FindFirstChild("Posts") then
 			end
 		end
 		if not best then warn("no window for " .. hint) return end
-		used[best.key.Name] = true
+		used[best.key.Name .. (floor or "")] = true
 		local same = {} -- he stays on his floor
 		for _, p in list do if p.floor == best.floor then table.insert(same, p) end end
 		local e = add(CFrame.lookAt(best.peek, best.peek + best.out), {posts = same, spots = {}, sniper = sniper, sight = sniper and C.SniperSight or nil}, hint)
@@ -944,15 +951,8 @@ if town and town:FindFirstChild("Posts") then
 		end
 	end
 	refresh()
-	guard(112, -12, "the east street")
-	guard(88, -6, "the east street")
-	shooter({"HouseB 2", "HouseA 3"}, {170, -9}, "a house on the east street")
-	guard(14, -20, "the square")
-	guard(-14, 20, "the square")
-	shooter({"Inn 1", "HouseC 2"}, {50, -8}, "the houses at the square")
-	shooter({"HouseA 1", "HouseB 1", "Hall 1", "Bakery 1"}, {20, -6}, "the houses at the square")
-	guard(-70, -12, "the church")
-	shooter({"Church 1"}, {60, -8}, "the bell tower", true)
+	for _, g in B.guards do guard(g[1], g[2], g[3]) end
+	for _, h in B.shooters do shooter(h[1], h[2], h[3], h.sniper, h.floor) task.wait() end
 	town:SetAttribute("Captured", false)
 	count()
 	-- quiet for too long: the closest guard comes looking for you
@@ -963,14 +963,15 @@ if town and town:FindFirstChild("Posts") then
 			local who, where
 			for _, p in Players:GetPlayers() do local r = body(p) if r and ((r.Position - MID) * FLAT).Magnitude < 240 then who, where = p, r.Position end end
 			local busy = who == nil
-			for _, e in list do if e.town and alive(e) and e.sees then busy = true end end
+			for _, e in list do if e.town == t and alive(e) and e.sees then busy = true end end
 			calm = busy and 0 or calm + 1
 			if calm > C.Hunt then
 				calm = 0
 				local best
-				for _, e in list do if e.town and e.guard and alive(e) and (not best or (e.root.Position - where).Magnitude < (best.root.Position - where).Magnitude) then best = e end end
+				for _, e in list do if e.town == t and e.guard and alive(e) and (not best or (e.root.Position - where).Magnitude < (best.root.Position - where).Magnitude) then best = e end end
 				if best then best.target, best.spot, best.seenAt, best.hunt = who, where, os.clock(), true end
 			end
 		end
 	end)
 end
+for _, t in towns do if t.folder:FindFirstChild("Posts") then battle(t) end end

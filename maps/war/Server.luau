@@ -12,8 +12,25 @@ if begin and S.Start == "Town" and workspace:FindFirstChild("Town") then begin =
 local pad = workspace:FindFirstChildOfClass("SpawnLocation")
 if pad then pad.CFrame = begin and begin.CFrame or CFrame.new(0, 1500.1, 14) if begin then pad.Size = Vector3.new(3, 0.2, 2) end end
 
+-- you died in or near a town: you come back on the road into that town
+local back = {}
+local function entrance(at)
+	for _, B in require(War.Battles) do
+		local f = workspace:FindFirstChild(B.folder)
+		local s = f and f:FindFirstChild("PlayerStart")
+		if s and (Vector3.new(B.at[1], at.Y, B.at[2]) - at).Magnitude < 420 then return s.CFrame end
+	end
+end
 local function ready(player)
 	player.CharacterAdded:Connect(function(c)
+		local human = c:WaitForChild("Humanoid")
+		human.Died:Connect(function() local r = c:FindFirstChild("HumanoidRootPart") back[player] = r and entrance(r.Position) end)
+		local to = back[player]
+		back[player] = nil
+		if to then
+			if player.RequestStreamAroundAsync then task.spawn(pcall, player.RequestStreamAroundAsync, player, to.Position) end
+			task.delay(0.2, function() if c.Parent and human.Health > 0 then c:PivotTo(to + Vector3.new(0, 3.2, 0)) end end)
+		end
 		guns[player] = {ammo = S.Magazine, last = 0}
 		c:WaitForChild("Humanoid").BreakJointsOnDeath = false
 		c:WaitForChild("Right Arm")
