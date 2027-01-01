@@ -135,7 +135,7 @@ local function throwBait(player, d, root)
 		if tier >= 5 then
 			for other in pairs(data) do say(other, player.DisplayName .. "'s bait brought a " .. TIERS[tier].name:upper() .. " " .. name .. "!") end
 		else
-			say(player, "A " .. TIERS[tier].name .. " " .. name .. "! Trap it while it eats!")
+			say(player, (tier == 3 and "An " or "A ") .. TIERS[tier].name .. " " .. name .. "! Trap it while it eats!")
 		end
 	end)
 end
