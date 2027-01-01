@@ -15,7 +15,7 @@ local MAT = {mud = M.Mud, mudW = M.Mud, wood = M.Wood, woodD = M.Wood, woodL = M
 -- the Roblox materials are darker and redder than Blender's colors, so these are corrected for them
 local TINT = {mud = {142, 124, 104}, mudW = {112, 98, 84}, wood = {112, 110, 104}, woodD = {86, 85, 82}, woodL = {136, 132, 122}, bag = {128, 136, 116}, bagD = {108, 116, 98}, bagL = {148, 152, 130}, tree = {88, 84, 80}}
 local bad, n = {}, 0
-for _, id in {90315996925436, 111364714498667, 80010149548970, 132141366129571, 130702468322209, 105904115913240, 81076331703031, 115804542382482, 133315213300727} do
+for _, id in {90315996925436, 111364714498667, 80010149548970, 132141366129571, 130702468322209, 105904115913240, 99306817012402, 115804542382482, 133315213300727} do
 	local m = game:GetObjects("rbxassetid://" .. id)[1]
 	local parts = m:IsA("BasePart") and {m} or {}
 	for _, p in m:GetDescendants() do if p:IsA("MeshPart") then table.insert(parts, p) end end
@@ -68,5 +68,11 @@ local a = D.spawn
 new("Part", {Name = "PlayerStart", Size = Vector3.new(4, 0.1, 2), CFrame = CFrame.lookAt(AT + v(a[1]), AT + v(a[1]) + v(a[2])), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false}, map)
 for _, c in workspace:GetChildren() do if c.Name:sub(1, 10) == "TrenchPart" then c:Destroy() end end
 local air = game.Lighting:FindFirstChildOfClass("Atmosphere") if air then air.Density = 0.58 end -- you can just see the other trench
+-- the gray practice room floats high above the island
+local gray = workspace:FindFirstChild("GrayRoom")
+if gray and not gray:GetAttribute("Up") then
+	gray:SetAttribute("Up", true)
+	for _, p in gray:GetDescendants() do if p:IsA("BasePart") then p.CFrame += Vector3.new(0, 1500, 0) end end
+end
 workspace.CurrentCamera.CFrame = CFrame.lookAt(AT + Vector3.new(0, 26, 84), AT + Vector3.new(-6, 0, 0))
 return n .. " meshes, " .. #D.solids .. " walls, wrong: " .. table.concat(bad, "; ")

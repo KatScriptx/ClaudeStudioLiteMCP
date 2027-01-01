@@ -406,6 +406,15 @@ task.spawn(function()
 	r.Parent = cloud
 	cloud.Parent = workspace.Terrain
 	local under, look = RaycastParams.new(), 0
+	local L = game.Lighting
+	local amb, out, air = L.Ambient, L.OutdoorAmbient, L:FindFirstChildOfClass("Atmosphere")
+	local thick = air and air.Density
+	local flash, here = 0, 1
+	local function light(k)
+		flash = k
+		L.Ambient, L.OutdoorAmbient = amb:Lerp(Color3.fromRGB(190, 205, 225), k), out:Lerp(Color3.fromRGB(215, 228, 245), k)
+		if air then air.Density = thick * (1 - 0.3 * k) end
+	end
 	Run.RenderStepped:Connect(function()
 		local p = cam.CFrame.Position
 		-- under a roof it doesn't rain, you only hear it outside
@@ -414,17 +423,17 @@ task.spawn(function()
 			under.FilterDescendantsInstances = {char or cam, view}
 			local dry = workspace:Raycast(p, Vector3.new(0, 14, 0), under) ~= nil
 			r.Rate = dry and 0 or S.Rain
+			-- thick fog at the front line, clearer on the rest of the island
+			if air and S.Map == "Trench" then
+				local far = math.clamp((math.abs(p.Z) - 260) / 500, 0, 1)
+				here += ((1 - far) - here) * 0.1
+				thick = 0.36 + 0.22 * here
+				air.Density, air.Haze = thick * (1 - 0.3 * flash), 2.6 + 3.4 * here
+			end
 			if sound then sound.Volume = S.Sounds.rain[2] * (dry and 0.45 or 1) end
 		end
 		cloud.CFrame = CFrame.new(p + cam.CFrame.LookVector * Vector3.new(12, 0, 12) + Vector3.new(0, 20, 0))
 	end)
-	local L = game.Lighting
-	local amb, out, air = L.Ambient, L.OutdoorAmbient, L:FindFirstChildOfClass("Atmosphere")
-	local thick = air and air.Density
-	local function light(k)
-		L.Ambient, L.OutdoorAmbient = amb:Lerp(Color3.fromRGB(190, 205, 225), k), out:Lerp(Color3.fromRGB(215, 228, 245), k)
-		if air then air.Density = thick * (1 - 0.3 * k) end
-	end
 	task.spawn(function() while true do task.wait(math.random(9, 24)) play("guns", nil, 0.5 + math.random() * 0.5) end end)
 	task.wait(6)
 	while true do

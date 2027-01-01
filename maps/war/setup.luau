@@ -162,4 +162,6 @@ for _, e in L:GetChildren() do if e:IsA("SunRaysEffect") or e:IsA("DepthOfFieldE
 local at = L:FindFirstChildOfClass("Atmosphere") or new("Atmosphere", {}, L)
 at.Density, at.Haze, at.Color, at.Decay, at.Glare, at.Offset = 0.58, 6, Color3.fromRGB(122, 126, 130), Color3.fromRGB(84, 87, 90), 0, 0
 workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 34, 30), Vector3.new(-16, 0, -60))
+room:SetAttribute("Up", true)
+for _, p in room:GetDescendants() do if p:IsA("BasePart") then p.CFrame += Vector3.new(0, 1500, 0) end end
 return "ok, parts " .. #room:GetDescendants()

@@ -9,7 +9,7 @@ local pass = workspace:FindFirstChild("Trench") and workspace.Trench:FindFirstCh
 -- where you start: in the trench, or in the gray practice room
 local begin = S.Map == "Trench" and workspace:FindFirstChild("Trench") and workspace.Trench:FindFirstChild("PlayerStart")
 local pad = workspace:FindFirstChildOfClass("SpawnLocation")
-if pad then pad.CFrame = begin and begin.CFrame or CFrame.new(0, 0.1, 14) if begin then pad.Size = Vector3.new(3, 0.2, 2) end end
+if pad then pad.CFrame = begin and begin.CFrame or CFrame.new(0, 1500.1, 14) if begin then pad.Size = Vector3.new(3, 0.2, 2) end end
 
 local function ready(player)
 	player.CharacterAdded:Connect(function(c)

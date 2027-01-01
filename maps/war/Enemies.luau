@@ -154,7 +154,6 @@ end
 -- cover: every spot behind a low wall where he is hidden when he crouches, and can shoot when he stands up
 local spots = {}
 local function ground(at) -- the floor under a place
-	if GRAY then return at * FLAT end
 	local hit = workspace:Raycast(at + Vector3.new(0, 3, 0), Vector3.new(0, -14, 0), world)
 	return hit and hit.Position or at
 end
