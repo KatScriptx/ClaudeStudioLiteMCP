@@ -32,6 +32,12 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 		local root, dead = e.root, c:GetAttribute("Dead") == true
 		local v = root.AssemblyLinearVelocity
 		local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+		local sit = not dead and c:GetAttribute("Seat")
+		if sit then -- in the truck
+			local part = c:FindFirstChildOfClass("Humanoid").SeatPart
+			for name, cf in Pose.sit(sit, part and part.Parent:GetAttribute("Steer") or 0, e.s.seed) do e.j[name].Transform = cf end
+			continue
+		end
 		local hit = not dead and workspace:Raycast(root.Position, Vector3.new(0, -5, 0), floor)
 		local charging = c:GetAttribute("Charging") == true
 		local stab = c:GetAttribute("Stab")

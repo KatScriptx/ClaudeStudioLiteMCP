@@ -11,6 +11,7 @@ local function smooth(x) x = math.clamp(x, 0, 1) return x * x * (3 - 2 * x) end
 local function bell(x, a, b, c, d) return smooth((x - a) / (b - a)) - smooth((x - c) / (d - c)) end -- 0, up from a to b, down from c to d
 
 local char, human, root
+local function seat() return char and char:GetAttribute("Seat") end -- "Driver", "Front", "Bed" or nothing. The truck itself is in WarTruck
 local stance, aiming, running, ammo = "Stand", false, false, S.Magazine
 local busy, busyAt, marks = nil, 0, {}
 local aimK, crouchK, stepT, walkK, dip, dipV, mud = 0, 0, 0, 0, 0, 0, false
@@ -168,14 +169,14 @@ end
 
 -- actions
 local function tell(what, value) War.Act:FireServer(what, value) end
-local function setAim(on) if aiming ~= on then aiming = on if on then running = false end tell("aim", on) end end
+local function setAim(on) if on and seat() == "Driver" then return end if aiming ~= on then aiming = on if on then running = false end tell("aim", on) end end
 local function canStand()
 	if not root then return false end
 	local p = RaycastParams.new() p.FilterDescendantsInstances = {char, view}
 	return workspace:Raycast(root.Position, Vector3.new(0, 2.6 + (stance == "Prone" and 1.5 or stance == "Crouch" and 0.8 or 0), 0), p) == nil
 end
 local function setStance(new)
-	if not human or new == stance then return end
+	if not human or new == stance or seat() and new ~= "Stand" then return end
 	if new == "Stand" and not canStand() then return end
 	stance = new
 	if new ~= "Stand" then running = false end
@@ -183,7 +184,7 @@ local function setStance(new)
 end
 local function begin(what) busy, busyAt, marks = what, os.clock(), {} end
 local function reload()
-	if busy or ammo >= S.Magazine or not char then return end
+	if busy or ammo >= S.Magazine or not char or seat() == "Driver" then return end
 	setAim(false)
 	running = false
 	begin("reload")
@@ -196,7 +197,7 @@ local function gunTurn() -- where the sights point, seen from the eye
 	return CFrame.Angles(rad(S.Sway * calm * (sin(t * 1.15) * 0.8 + sin(t * 2.7) * 0.25)), rad(S.Sway * calm * (sin(t * 0.8 + 1) + sin(t * 2.1) * 0.2)), 0)
 end
 local function fire()
-	if not (char and human and human.Health > 0) or busy then return end
+	if not (char and human and human.Health > 0) or busy or seat() == "Driver" then return end
 	if ammo < 1 then play("empty") reload() return end
 	running = false
 	ammo -= 1
@@ -206,7 +207,7 @@ local function fire()
 	local aim = cam.CFrame * CFrame.identity:Lerp(gunTurn(), smooth(aimK)) * CFrame.Angles(sin(turn) * spread, cos(turn) * spread, 0)
 	local from, way = cam.CFrame.Position, aim.LookVector
 	War.Shoot:FireServer(from, way)
-	local p = RaycastParams.new() p.FilterDescendantsInstances = {char, view, pass()}
+	local p = RaycastParams.new() p.FilterDescendantsInstances = {char, view, pass(), seat() and workspace:FindFirstChild("Trucks")}
 	local hit = workspace:Raycast(from, way * S.Range, p)
 	if hit then task.delay((hit.Position - from).Magnitude / 2400, impact, hit) end
 	play("shot")
@@ -262,7 +263,7 @@ onPress(crouchButton, function() setStance(stance == "Crouch" and "Stand" or "Cr
 local proneButton = button("PRONE", 0.62, -1.98, -0.52)
 onPress(proneButton, function() setStance(stance == "Prone" and "Crouch" or "Prone") end)
 local runButton = button("RUN", 0.68, 1.4, -1.75, true)
-onPress(runButton, function() if stance ~= "Stand" then setStance("Stand") end if stance == "Stand" then running = not running if running then setAim(false) end end end)
+onPress(runButton, function() if seat() then return end if stance ~= "Stand" then setStance("Stand") end if stance == "Stand" then running = not running if running then setAim(false) end end end)
 task.spawn(function() -- again and again, because the jump button moves when the screen turns
 	while UIS.TouchEnabled do
 		local touch = player.PlayerGui:FindFirstChild("TouchGui")
@@ -297,6 +298,7 @@ end
 UIS.InputChanged:Connect(function(i)
 	local was = touches[i]
 	if not was then return end
+	if seat() == "Driver" then touches[i] = i.Position return end
 	local d = i.Position - was
 	touches[i] = i.Position
 	local k = (S.Look + (S.AimLook - S.Look) * smooth(aimK)) * lookSpeed
@@ -325,7 +327,7 @@ War.Hit.OnClientEvent:Connect(function(kind, down, distance)
 	local color = (kind == "head" or down) and Color3.fromRGB(214, 62, 44) or Color3.fromRGB(240, 236, 224)
 	for _, f in mark:GetChildren() do f.BackgroundColor3 = color end
 	mark.Visible = true
-	far.Text = (kind == "head" and "HEADSHOT  " or kind == "helmet" and "HELMET  " or down and "DOWN  " or "") .. distance .. " studs"
+	far.Text = kind == "truck" and "RUN OVER" or (kind == "head" and "HEADSHOT  " or kind == "helmet" and "HELMET  " or down and "DOWN  " or "") .. distance .. " studs"
 	play("hit")
 	local id = os.clock()
 	mark:SetAttribute("id", id)
@@ -461,11 +463,33 @@ if player.Character then task.spawn(setup, player.Character) end
 
 local LOW = {Stand = 0, Crouch = 1.15, Prone = 2}
 local lastPitch, pitchAt = 0, 0
+local sat, rideYaw = nil, nil
+local function sitting(s) -- getting in or out of the truck
+	sat = s
+	rideYaw = nil
+	if s then
+		if stance ~= "Stand" then stance = "Stand" tell("stance", "Stand") end
+		running, busy = false, nil
+		setAim(false)
+	end
+	local drives = s == "Driver"
+	view.Parent = char and not drives and cam or nil
+	for b in places do b.Visible = UIS.TouchEnabled and not drives and not (s and (b == crouchButton or b == proneButton or b == runButton)) end
+	dot.Visible, rounds.Visible = not drives, not drives
+end
 Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	danger(math.min(dt, 0.1))
 	if not (char and root and root.Parent) then return end
 	dt = math.min(dt, 1 / 20)
 	local now = os.clock()
+	local s = seat()
+	if s ~= sat then sitting(s) end
+	if s == "Driver" then human.HipHeight, crouchK, lastLook = 0, 0, nil return end
+	if s and human.SeatPart then -- you turn together with the truck
+		local _, y = human.SeatPart.CFrame:ToOrientation()
+		if rideYaw then look(math.deg((y - rideYaw + math.pi) % (2 * math.pi) - math.pi), 0) end
+		rideYaw = y
+	end
 	-- moving
 	local going = human.MoveDirection.Magnitude > 0.1
 	if running and (not going or aiming) then if not UIS:IsKeyDown(Enum.KeyCode.LeftShift) then running = false end end
@@ -479,7 +503,7 @@ Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	human.HipHeight = -crouchK
 	human.CameraOffset = Vector3.new(0, stance == "Prone" and 0.1 or 0, -0.35)
 	local v = root.AssemblyLinearVelocity
-	local real = Vector3.new(v.X, 0, v.Z).Magnitude
+	local real = s and 0 or Vector3.new(v.X, 0, v.Z).Magnitude
 	local ground = human.FloorMaterial ~= Enum.Material.Air
 	walkK += ((ground and math.clamp(real / S.Walk, 0, 1.5) or 0) - walkK) * (1 - exp(-dt * 9))
 	local before = math.floor(stepT / math.pi)
@@ -571,10 +595,11 @@ end)
 Run:BindToRenderStep("WarBody", Enum.RenderPriority.Last.Value, function()
 	if not char then return end
 	local show = stance ~= "Prone" and cam.CFrame.LookVector.Y < -0.5 -- only when you look down
+	local all = seat() == "Driver" -- the camera is behind the truck
 	for _, d in char:GetDescendants() do
 		if d:IsA("BasePart") then
 			local below = d.Name == "Torso" or d.Name == "Left Leg" or d.Name == "Right Leg" or d:GetAttribute("Below")
-			d.LocalTransparencyModifier = below and show and 0 or 1
+			d.LocalTransparencyModifier = (all or below and show) and 0 or 1
 		end
 	end
 end)

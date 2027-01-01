@@ -43,7 +43,7 @@ Shoot.OnServerEvent:Connect(function(player, from, way)
 	local gun, c = guns[player], player.Character
 	local root = c and c:FindFirstChild("HumanoidRootPart")
 	if not (gun and root and good(from) and good(way)) or way.Magnitude < 0.5 then return end
-	if gun.ammo < 1 or os.clock() - gun.last < S.BoltTime * 0.8 or (from - root.Position).Magnitude > 7 then return end
+	if gun.ammo < 1 or os.clock() - gun.last < S.BoltTime * 0.8 or (from - root.Position).Magnitude > 7 + root.AssemblyLinearVelocity.Magnitude * 0.35 or c:GetAttribute("Seat") == "Driver" then return end
 	gun.ammo -= 1
 	gun.last = os.clock()
 	local params = RaycastParams.new()
@@ -51,6 +51,7 @@ Shoot.OnServerEvent:Connect(function(player, from, way)
 	for _, p in Players:GetPlayers() do if p.Character then table.insert(people, p.Character) end end
 	local skip = table.clone(people)
 	table.insert(skip, pass)
+	if c:GetAttribute("Seat") then table.insert(skip, workspace:FindFirstChild("Trucks")) end -- out of the back of the truck
 	params.FilterDescendantsInstances = skip
 	local hit = workspace:Raycast(from, way.Unit * S.Range, params)
 	-- other players: see Rifle.strike

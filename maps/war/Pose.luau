@@ -258,4 +258,22 @@ function Pose.solve(s)
 	local function joint(k, c) return k:Inverse() * c * k end
 	return {R = joint(FLAT, M), N = joint(FLAT, N), RS = joint(RIGHT, RA), LS = joint(LEFT, LA), RH = joint(RIGHT, leg(1)), LH = joint(LEFT, leg(-1)), G = Pose.Base:Inverse() * G}, M, N, RA, LA, leg(1), leg(-1), G
 end
+-- sitting in the truck. kind: "Driver" has his hands on the wheel and the rifle on his back, the others hold it. steer: -1 to 1
+function Pose.sit(kind, steer, seed)
+	local t = os.clock() + (seed or 0)
+	local drives = kind == "Driver"
+	local M = A(rad(drives and -2 or 1) + sin(t * 2.1) * rad(0.6), 0, rad(-2.5) * steer)
+	local N = A(rad(-2), -steer * 0.45 + (drives and 0 or drift(t * 0.3, seed or 0) * 0.5), 0)
+	local G, RA, LA
+	if drives then
+		G = CFrame.new(0, 0.05, 1.3) * A(0, 0, rad(-28)) * A(rad(90), 0, 0)
+		local wheel = CFrame.new(0, 0.05, -2) * A(rad(57), 0, 0) * A(0, -steer * 0.8, 0)
+		RA, LA = reach(1, wheel * V(0.82, 0, -0.1)), reach(-1, wheel * V(-0.82, 0, -0.1))
+	else
+		G = hold(V(0.46, -0.42, -1.02), V(-0.42, 0.84, -0.34))
+		RA, LA = reach(1, G * GRIP), reach(-1, G * (GRIP + V(0, 0, -1.15)))
+	end
+	local function joint(k, c) return k:Inverse() * c * k end
+	return {R = joint(FLAT, M), N = joint(FLAT, N), RS = joint(RIGHT, RA), LS = joint(LEFT, LA), RH = joint(RIGHT, A(rad(88), 0, rad(3))), LH = joint(LEFT, A(rad(88), 0, rad(-3))), G = Pose.Base:Inverse() * G}
+end
 return Pose

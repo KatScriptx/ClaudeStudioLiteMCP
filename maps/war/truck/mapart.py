@@ -3,6 +3,12 @@ import numpy as np, world as W
 from scipy.ndimage import gaussian_filter
 from skimage.measure import find_contours, approximate_polygon
 S = 1024 / W.N; rnd = np.random.default_rng(4)
+def num(v, first): v = int(v); return str(v) if first or v < 0 else " " + str(v)
+def rel(p): # short: whole numbers, each point from the one before
+    q = [(round(a), round(b)) for a, b in p]; s = "M%d%s" % (q[0][0], num(q[0][1], False)); l = ""
+    for (a, b), (c, d) in zip(q, q[1:]):
+        if (c, d) != (a, b): l += num(c - a, not l) + num(d - b, False)
+    return s + "l" + l
 def paths(field, level, sm, tol, least, dec=0):
     f = gaussian_filter(field.astype(float), sm)[::3, ::3]; f = np.pad(f, 1, constant_values=f.min()); out = []
     for c in find_contours(f, level):
@@ -12,42 +18,35 @@ def paths(field, level, sm, tol, least, dec=0):
         if area < least: continue
         p = approximate_polygon(c, tol)
         if len(p) < 4: continue
-        out.append("M" + "L".join("%.*f %.*f" % (dec, a, dec, b) for a, b in p[:-1]) + "Z")
+        out.append(rel(p[:-1]) + "z")
     return "".join(out)
 land = W.h > W.SEA; lake = (W.h < W.water) & (W.water > W.SEA)
 wet = lake & (W.war < .3)
 o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><defs><linearGradient id="p" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9c9a0"/><stop offset=".5" stop-color="#d3c196"/><stop offset="1" stop-color="#c2ad7e"/></linearGradient></defs>',
      '<rect width="1024" height="1024" fill="#a9b3a4"/>']
 # lines of water around the coast
-for d, op in ((95, .16), (62, .24), (32, .36)): o.append('<path d="%s" fill="#c3c7af" fill-opacity="%s" stroke="#6d8084" stroke-opacity="%s" stroke-width="1.5"/>' % (paths(gaussian_filter(land.astype(float), d / 4), .18, 3, 1.6, 400), .35, op + .2))
-o.append('<path d="%s" fill="url(#p)" stroke="#4a3b28" stroke-width="3.4" stroke-linejoin="round"/>' % paths(land, .5, 1.5, .8, 30))
+for d, op in ((60, .3),): o.append('<path d="%s" fill="#c3c7af" fill-opacity="%s" stroke="#6d8084" stroke-opacity="%s" stroke-width="1.5"/>' % (paths(gaussian_filter(land.astype(float), d / 4), .18, 3, 2.6, 900), .35, op + .2))
+o.append('<path d="%s" fill="url(#p)" stroke="#4a3b28" stroke-width="3.4" stroke-linejoin="round"/>' % paths(land, .5, 1.5, 1.3, 60))
 forest = gaussian_filter(W.forest * land, 4)
-o.append('<path d="%s" fill="#97a172" fill-opacity=".6"/>' % paths(forest, .45, 4, 1.3, 120))
-o.append('<path d="%s" fill="#8a6f52" fill-opacity=".62"/>' % paths(W.war * land, .5, 3, 1.3, 200))
-for lv, c, w in ((60, "#a58a5e", 1), (110, "#997b50", 1.2), (165, "#8a6c45", 1.5)): o.append('<path d="%s" fill="#8d7048" fill-opacity=".13" stroke="%s" stroke-width="%s"/>' % (paths(W.h, lv, 4, 1.2, 60), c, w))
-o.append('<path d="%s" fill="#f0ead6" fill-opacity=".8" stroke="#7a6a52" stroke-width="1"/>' % paths(W.h, 212, 3, 1, 40))
-o.append('<path d="%s" fill="#8fa6a6" stroke="#43535a" stroke-width="2"/>' % paths(wet, .5, 1.5, .8, 60))
+o.append('<path d="%s" fill="#97a172" fill-opacity=".6"/>' % paths(forest, .45, 5, 2.6, 500))
+o.append('<path d="%s" fill="#8a6f52" fill-opacity=".62"/>' % paths(W.war * land, .5, 4, 2.2, 400))
+for lv, c, w in ((60, "#a58a5e", 1), (110, "#997b50", 1.2), (165, "#8a6c45", 1.5)): o.append('<path d="%s" fill="#8d7048" fill-opacity=".13" stroke="%s" stroke-width="%s"/>' % (paths(W.h, lv, 6, 2.2, 260), c, w))
+o.append('<path d="%s" fill="#f0ead6" fill-opacity=".8" stroke="#7a6a52" stroke-width="1"/>' % paths(W.h, 212, 4, 1.6, 60))
+o.append('<path d="%s" fill="#8fa6a6" stroke="#43535a" stroke-width="2"/>' % paths(wet, .5, 2, 1.1, 60))
 P = lambda x, z: ((x + 3000) / 4 * S, (z + 3000) / 4 * S)
-# peaks
-t = ""
-hh = gaussian_filter(W.h, 6); pk = []
-for _ in range(9000):
-    i, j = rnd.integers(60, W.N - 60, 2)
-    if hh[i, j] > 95 and hh[i, j] == hh[max(0, i - 14):i + 15, max(0, j - 14):j + 15].max() and all((i - a) ** 2 + (j - b) ** 2 > 45 ** 2 for a, b in pk): pk.append((i, j))
-for i, j in pk: x, y = i * S, j * S; h = 9 + hh[i, j] / 22; t += "M%.0f %.0fL%.0f %.0fL%.0f %.0fM%.0f %.0fL%.0f %.0f" % (x - h, y + h * .6, x, y - h * .8, x + h, y + h * .6, x + h * .1, y - h * .5, x + h * .45, y + h * .4)
-o.append('<path d="%s" fill="none" stroke="#5a452c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>' % t)
+n = 0
 # trees as small marks
 t = ""; n = 0
 for k, x, z, s, yaw in W.things:
-    if k[0] in "po" and rnd.random() < .05: a, b = P(x, z); t += "M%.0f %.0fv-5m-3 2l3-5 3 5" % (a, b); n += 1
+    if k[0] in "po" and rnd.random() < .016: a, b = P(x, z); t += "M%.0f %.0fv-5m-3 2l3-5 3 5" % (a, b); n += 1
 o.append('<path d="%s" fill="none" stroke="#5d6a42" stroke-width="1.3"/>' % t)
 # shell holes
-t = "".join("M%.0f %.0fh.1" % P(x, z) for x, z, r, _ in W.craters if r >= 9 and rnd.random() < .7)
+t = "".join("M%.0f %.0fh.1" % P(x, z) for x, z, r, _ in W.craters if r >= 9 and rnd.random() < .2)
 o.append('<path d="%s" stroke="#5b4430" stroke-width="5" stroke-linecap="round" stroke-opacity=".55"/>' % t)
 # roads
 rd = ""
 for q in W.paths[:]:
-    p = approximate_polygon(np.array([P(x, z) for x, z in q[::4]]), .8); rd += "M" + "L".join("%.0f %.0f" % (a, b) for a, b in p)
+    p = approximate_polygon(np.array([P(x, z) for x, z in q[::4]]), 1.5); rd += rel(p)
 o.append('<path d="%s" fill="none" stroke="#4a3826" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/><path d="%s" fill="none" stroke="#e6d9b4" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>' % (rd, rd))
 # the trench
 for z in (46, -46): o.append('<path d="M%s" fill="none" stroke="%s" stroke-width="4" stroke-linejoin="round"/>' % ("L".join("%.1f %.1f" % P(-96 + 24 * i, z + (9 if i % 2 else -9)) for i in range(9)), "#2f4a6b" if z > 0 else "#7a2a22"))
@@ -61,4 +60,4 @@ g = "".join("M%d 0V1024M0 %dH1024" % (k, k) for k in range(128, 1024, 128)); o.a
 o.append('<path d="M341 0V1024M683 0V1024M0 512H1024" stroke="#3a2c1a" stroke-opacity=".16" stroke-width="7"/><path d="M345 0V1024M687 0V1024M0 516H1024" stroke="#fff6dc" stroke-opacity=".2" stroke-width="3"/>')
 o.append('<path d="M12 12H1012V1012H12Z" fill="none" stroke="#3f3120" stroke-width="5"/><path d="M22 22H1002V1002H22Z" fill="none" stroke="#3f3120" stroke-width="1.6"/>')
 o.append('<g transform="translate(925 925)"><circle r="44" fill="#d3c196" stroke="#3f3120" stroke-width="3"/><path d="M0-56L11 0 0 12-11 0Z" fill="#7a2a22"/><path d="M0 56L11 0 0-12-11 0Z" fill="#3f3120"/><path d="M-38 0H-16M16 0H38" stroke="#3f3120" stroke-width="3"/></g></svg>')
-t = "\n".join(o); open("map.svg", "w").write(t); print("size", len(t), "peaks", len(pk), "trees", n, [len(x) for x in o])
+t = "\n".join(o); open("map.svg", "w").write(t); print("size", len(t), "trees", n, [len(x) for x in o])

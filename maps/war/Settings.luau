@@ -37,9 +37,20 @@ return {
 		SniperSight = 190, SniperAim = {1.5, 2.3}, -- seconds you see the glint of his scope before he shoots
 		Hunt = 40, -- seconds without a fight before somebody comes looking for you
 	},
+	-- the truck. Studs per second on a road, on grass and in mud
+	Truck = {
+		Speed = 62, Grass = 46, Mud = 27, Gas = 26, Brake = 48, Sea = -27,
+		Homes = {{-292, 1156, -90}, {471, 231, -135}}, -- x, z and turn: at the town, and behind your trench
+		Return = 45, -- seconds alone before it is back at its place
+	},
+	-- the map: name, x, z, 1 is yours and -1 is theirs
+	Map_Image = "rbxassetid://103947054933714",
+	Places = {{"Millbrook", -500, 1150, -1}, {"Port Ashford", 1650, 1900, -1}, {"Fort Harrow", 900, 1050, 1}, {"Grauwald", -750, -1250, -1}, {"Steinfels", 1350, -1750, -1}, {"Fort Eisen", 250, -1150, -1}},
 	Rain = 260, -- drops per second. Less is lighter for phones
 	Look = 0.45, AimLook = 0.2, -- touch: degrees the view turns for each pixel you slide. The player can change it with - and +
 	Sounds = { -- sound, volume, pitch
+		idle = {"rbxassetid://77366972374862", 0.5, 0.9}, engine = {"rbxassetid://101732134099789", 0.55, 0.9},
+		horn = {"rbxassetid://6469362005", 0.9, 0.9}, paper = {"rbxassetid://9118835414", 0.7, 1},
 		bell = {"rbxassetid://9113804189", 1.4, 0.9},
 		shot = {"rbxassetid://103104730555203", 1, 1},
 		bolt = {"rbxassetid://93265832279166", 0.8, 1},
