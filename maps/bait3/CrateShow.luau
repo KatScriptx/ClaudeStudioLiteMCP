@@ -208,8 +208,8 @@ local function open(info)
 		glow.Color = crates[i].color
 	end
 	if mine and info.camera then
-		local mid = info.at + info.dir * ((rows - 1) * 3.5) + V(0, rows > 1 and 4.6 or 3.4, 0)
-		local from = info.at - info.dir * (n == 1 and 9.3 or 11 + cols * 2.7) + V(0, rows > 1 and 19 or n == 1 and 8 or 9 + cols, 0)
+		local mid = info.at + info.dir * ((rows - 1) * 3.5) + V(0, rows > 1 and 4.6 or n == 1 and 5.2 or 3.4, 0)
+		local from = info.at - info.dir * (11 + cols * 2.7) + V(0, rows > 1 and 19 or n == 1 and 8.5 or 9 + cols, 0) + (n == 1 and info.dir:Cross(V(0, 6, 0)) or V(0, 0, 0)) -- one crate: from the side, so that you are not in front of it
 		takeCamera(CFrame.lookAt(from, mid))
 	end
 

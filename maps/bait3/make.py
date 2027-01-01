@@ -56,7 +56,9 @@ local function openCrates(player, d, root, kind, n)
 		if not best or bait.Tier > best.Tier then best = bait end
 	end
 	local at, dir = crateSpot(root, n)
-	remote:FireAllClients("opened", {player = player.UserId, crate = kind, got = got, left = d.crates[kind], at = at, dir = dir, camera = root.Position.Z < SAFE_Z})
+	local safe = true -- with a guardian running around you need your own camera
+	for _, z in ipairs(zones) do if z.chasing and root.Position.Z > z.start - LAND and root.Position.Z < z.start + z.length + LAND then safe = false end end
+	remote:FireAllClients("opened", {player = player.UserId, crate = kind, got = got, left = d.crates[kind], at = at, dir = dir, camera = safe})
 	if best.Tier >= 5 then
 		task.delay(3 + n * 0.3, function() for other in pairs(data) do say(other, player.DisplayName .. " got a " .. best.Name:upper() .. " from a crate!") end end)
 	end
