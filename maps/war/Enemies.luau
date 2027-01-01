@@ -575,6 +575,8 @@ local function spawnOne(n)
 	m.Name = "Enemy" .. n
 	local human, root = m.Humanoid, m.HumanoidRootPart
 	human.BreakJointsOnDeath, human.RequiresNeck = false, false
+	-- only his body bumps into things, so he steps up stairs and edges
+	for _, n in {"Left Leg", "Right Leg", "Left Arm", "Right Arm"} do m[n].CanCollide = false end
 	human.MaxHealth, human.Health = 100, 100
 	human.JumpPower = 0
 	human.AutoRotate = false
