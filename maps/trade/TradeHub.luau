@@ -276,7 +276,7 @@ local function drawPicker()
 		boxNone.Text = #free == 0 and "No pets in your pen. Trap some first!" or ""
 		for i, pet in ipairs(free) do
 			local c = newCard(i - 1)
-			c.Remove:Destroy()
+			kid(c, "Remove"):Destroy()
 			kid(c, "Name").Position, kid(c, "Name").Size = UDim2.fromOffset(86, 24), UDim2.fromOffset(160, 36)
 			petLook(c, pet)
 			for _, o in ipairs({kid(c, "PetView"), kid(c, "KindText")}) do o.ZIndex += 30 end
@@ -305,11 +305,11 @@ local function drawPicker()
 				picture(c.Icon, bait.Icon)
 				kid(c, "Name").Text = bait.Short or bait.Name
 				c.Stats.Rarity.Text = picked > 0 and picked .. " of " .. have or "You have " .. have
-				c.Remove.Visible = picked > 0
+				kid(c, "Remove").Visible = picked > 0
 				tappable(c, function() send("bait", k, math.min(picked + 1, have)) end).ZIndex = 50
-				c.Remove.ZIndex = 52
-				for _, o in ipairs(c.Remove:GetDescendants()) do if o:IsA("GuiObject") then o.ZIndex += 22 end end
-				c.Remove.Activated:Connect(function() send("bait", k, picked - 1) end)
+				kid(c, "Remove").ZIndex = 52
+				for _, o in ipairs(kid(c, "Remove"):GetDescendants()) do if o:IsA("GuiObject") then o.ZIndex += 22 end end
+				kid(c, "Remove").Activated:Connect(function() send("bait", k, picked - 1) end)
 				c.Parent = boxList
 			end
 		end
@@ -341,11 +341,11 @@ for _, s in ipairs(sides) do
 	for i, c in ipairs(s.cards) do
 		fit(kid(c, "Name")) fit(c.Stats.Rarity)
 		if s.box == mineBox then
-			press(c.Remove)
+			press(kid(c, "Remove"))
 			tappable(c, function() local t = state.trade if not (t and t.mine.pets[i]) then pick("pets") end end).ZIndex = 15
-			for _, o in ipairs(c.Remove:GetDescendants()) do if o:IsA("GuiObject") then o.ZIndex += 10 end end
-			c.Remove.ZIndex += 10
-			c.Remove.Activated:Connect(function() local pet = state.trade and state.trade.mine.pets[i] if pet then send("remove", pet.id) end end)
+			for _, o in ipairs(kid(c, "Remove"):GetDescendants()) do if o:IsA("GuiObject") then o.ZIndex += 10 end end
+			kid(c, "Remove").ZIndex += 10
+			kid(c, "Remove").Activated:Connect(function() local pet = state.trade and state.trade.mine.pets[i] if pet then send("remove", pet.id) end end)
 		end
 	end
 	fit(s.box.Heading.Trader) fit(s.box.Heading.Value) fit(s.box.Item.Count) fit(s.box.Cash.CashAmount) fit(s.box.Lock.State)
@@ -421,7 +421,7 @@ local function drawOffers()
 		b.Heading.Value.Text = short(worth(o))
 		for k, c in ipairs(s.cards) do
 			petLook(c, o.pets[k])
-			if kid(c, "Remove") then c.Remove.Visible = o.pets[k] ~= nil end
+			if kid(c, "Remove") then kid(c, "Remove").Visible = o.pets[k] ~= nil end
 		end
 		b.Item.Icon.Visible = true
 		picture(b.Item.Icon, o.bait and Baits.List[o.bait].Icon or Baits.List.apple.Icon)
@@ -464,6 +464,7 @@ local cash = player:WaitForChild("leaderstats"):WaitForChild("Cash")
 cash.Changed:Connect(function() if hub.Enabled then pop.Wallet.Balance.Text = short(cash.Value) end end)
 hub:GetPropertyChangedSignal("Enabled"):Connect(function()
 	if hub.Enabled then
+		pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) end) -- it would lie over the window
 		send("open")
 		draw()
 		pop.Wallet.Balance.Text = short(cash.Value)
@@ -472,6 +473,7 @@ hub:GetPropertyChangedSignal("Enabled"):Connect(function()
 	else
 		closePicker()
 		send("close")
+		pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true) end)
 	end
 end)
 pop.Close.Activated:Connect(function() hub.Enabled = false end)

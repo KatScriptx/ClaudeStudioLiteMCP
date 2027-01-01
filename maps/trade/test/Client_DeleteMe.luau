@@ -1,6 +1,6 @@
 local player = game:GetService("Players").LocalPlayer
 local gui = Instance.new("ScreenGui") gui.ResetOnSpawn = false gui.DisplayOrder = 500 gui.Parent = player:WaitForChild("PlayerGui")
-local l = Instance.new("TextLabel") l.Size = UDim2.fromOffset(330, 400) l.Position = UDim2.new(1, -335, 0, 0) l.BackgroundTransparency = 0.3 l.BackgroundColor3 = Color3.new() l.TextColor3 = Color3.new(1, 1, 1) l.TextSize = 13 l.Font = Enum.Font.Code l.TextXAlignment = Enum.TextXAlignment.Left l.TextYAlignment = Enum.TextYAlignment.Top l.Text = "waiting" l.Parent = gui
+local l = Instance.new("TextLabel") l.Size = UDim2.fromOffset(150, 330) l.Position = UDim2.new(1, -150, 0, 0) l.BackgroundTransparency = 0.3 l.BackgroundColor3 = Color3.new() l.TextColor3 = Color3.new(1, 1, 1) l.TextWrapped = true l.TextSize = 9 l.Font = Enum.Font.Code l.TextXAlignment = Enum.TextXAlignment.Left l.TextYAlignment = Enum.TextYAlignment.Top l.Text = "waiting" l.Parent = gui
 local logs = {}
 game:GetService("LogService").MessageOut:Connect(function(text, kind) if kind == Enum.MessageType.MessageError and not text:find("DnsResolve") and not text:find("HttpError") then table.insert(logs, text:sub(1, 200)) l.TextColor3 = Color3.new(1, 0.5, 0.5) l.Text = table.concat(logs, "\n") end end)
 player:GetAttributeChangedSignal("Test"):Connect(function() l.Text = player:GetAttribute("Test") .. "\n" .. table.concat(logs, "\n") end)

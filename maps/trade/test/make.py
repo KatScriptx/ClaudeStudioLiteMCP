@@ -28,7 +28,7 @@ one('	if action:sub(1, 5) == "test:" then\n','''	if action == "T" then
 		task.wait(1)
 		trade.act(player, "add", d.pets[1].id) trade.act(player, "add", d.pets[2].id) trade.act(player, "add", d.pets[3].id)
 		local m, o = state()
-		ok("2 pets is the most", #m.pets == 2)
+		task.wait(3) ok("2 pets is the most", #m.pets == 2)
 		trade.act(player, "bait", "apple", 99)
 		ok("only baits you have", m.n == 5)
 		trade.act(player, "cash", 1e12)
