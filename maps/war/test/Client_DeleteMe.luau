@@ -18,7 +18,5 @@ local function say(s) log = log .. "; " .. s end
 local function tp(off) pl.Character:PivotTo(Drive.origin(t) * CFrame.new(off)) task.wait(0.6) end
 tp(Vector3.new(-8, 4, 0))
 say("button " .. tostring(pl.PlayerGui.WarTruck.ENTER.Visible) .. " " .. pl.PlayerGui.WarTruck.ENTER.Text)
-event:FireServer("in", t) task.wait(2)
-local ps = "" for _, x in pl.PlayerScripts:GetChildren() do ps = ps .. x.Name .. "," end say(ps)
-local top = 0
-while true do task.wait(0.1) local v = t.Body.AssemblyLinearVelocity.Magnitude if v > top + 3 then top = v say("top " .. math.floor(v)) end end
+War.Hit.OnClientEvent:Connect(function(k) say("hit " .. k) end)
+while true do task.wait(0.5) local c = pl.Character local h = c and c:FindFirstChild("Humanoid") if h and h.Health <= 0 then say("dead, anchored " .. tostring(t.Body.Anchored) .. " occupant " .. tostring(t.Seat1.Occupant)) task.wait(3) end end

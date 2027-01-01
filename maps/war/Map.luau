@@ -59,6 +59,7 @@ local function layout()
 end
 local function myPlace() local c = player.Character local r = c and c:FindFirstChild("HumanoidRootPart") return r and r.Position end
 local function page() local s = S.Sounds.paper if s then local o = make("Sound", {SoundId = s[1], Volume = s[2], PlaybackSpeed = s[3]}, game:GetService("SoundService")) o:Play() task.delay(3, function() o:Destroy() end) end end
+task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({paper}) end) end) -- so it is there when you open it the first time
 local function toggle()
 	shade.Visible = not shade.Visible
 	zoom, mid = 1, Vector2.new(0.5, 0.5)
