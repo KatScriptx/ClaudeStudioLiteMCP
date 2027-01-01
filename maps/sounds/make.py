@@ -31,4 +31,9 @@ one('				note = "Rebirth complete!"\n','				note = "Rebirth complete!"\n				sfx(
 i=t.index('				note = "Rebirth complete!"'); a='				note = "Not enough cash yet."\n'; j=t.index(a,i); t=t[:j]+a+'				sfx(player, "no")\n'+t[j+len(a):]
 one('				note = nextCage.name .. " Trap unlocked!"\n','				note = nextCage.name .. " Trap unlocked!"\n				sfx(player, "upgrade")\n')
 one('				note = nextCage and "Not enough cash yet." or "You have the best trap."\n','				note = nextCage and "Not enough cash yet." or "You have the best trap."\n				sfx(player, "no")\n')
+# wider lobby, bigger pens
+one("local PEN_X = {-52.5, -17.5, 17.5, 52.5}", "local PEN_X = {-66, -22, 22, 66}")
+one("(n % 4 - 1.5) * 7.6, TOP, -91 + math.floor(n / 4) * 7)", "(n % 4 - 1.5) * 9.8, TOP, -90.5 + math.floor(n / 4) * 7.2)")
+one("(n % 3 - 1) * 9, TOP, -88 + math.floor(n / 3) * 8)", "(n % 3 - 1) * 12, TOP, -89 + math.floor(n / 3) * 8.7)")
+one("root.CFrame = CFrame.new(x, TOP + 5, -52)", "root.CFrame = CFrame.new(x, TOP + 5, -50)")
 open('TrapServer.luau','w').write(t)
