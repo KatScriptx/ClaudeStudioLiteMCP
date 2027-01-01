@@ -93,6 +93,7 @@ local function beam(at, color)
 	end
 end
 
+local HIDDEN = 0.99 -- with 1 or Visible = false a picture only starts loading when it has to be shown, and then it is empty at first
 -- the wheel above the bait. It is drawn on the screen, because 3D pictures stay empty in a BillboardGui
 local screen = make("ScreenGui", {Name = "BaitWheels", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
 local function makeWheel(at, bait)
@@ -107,7 +108,7 @@ local function makeWheel(at, bait)
 	follow()
 	local moving = Run.RenderStepped:Connect(follow)
 	local box = make("Frame", {BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92)}, gui)
-	local scale = make("UIScale", {Scale = 0.2}, box)
+	local scale = make("UIScale", {Scale = 0.02}, box)
 	local tile = make("Frame", {BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.8)}, box)
 	make("UICorner", {CornerRadius = UDim.new(0.08, 0)}, tile)
 	make("UIStroke", {Thickness = 4, Color = INK}, tile)
@@ -120,7 +121,7 @@ local function makeWheel(at, bait)
 		local function picture(shown)
 			if PetIcon.add(tile, pet[1], shown, UDim2.fromScale(1.16, 1.16), UDim2.fromScale(-0.08, -0.08)) then
 				local icon = tile.Icon
-				icon.Name, icon.Visible = "Pet", false
+				icon.Name, icon.ImageTransparency = "Pet", HIDDEN
 				return icon
 			end
 		end
@@ -133,8 +134,8 @@ local function makeWheel(at, bait)
 	local wheel = {list = list}
 	function wheel.show(i, final)
 		for k, e in ipairs(list) do
-			if e.icon then e.icon.Visible = k == i and not (final and e.real) end
-			if e.real then e.real.Visible = k == i and final == true end
+			if e.icon then e.icon.ImageTransparency = k == i and not (final and e.real) and 0 or HIDDEN end
+			if e.real then e.real.ImageTransparency = k == i and final and 0 or HIDDEN end
 		end
 		local e = list[i]
 		local look = LOOK[e.tier]
@@ -158,6 +159,7 @@ local function run(info)
 	local model, wheel
 	if near then
 		model = makeBait(info.kind)
+		wheel = makeWheel(at, bait) -- made now, so the pictures are ready when it lands
 		local t = 0
 		while t < FLY do
 			t = math.min(FLY, os.clock() - started)
@@ -168,7 +170,6 @@ local function run(info)
 		place(model, CFrame.new(at), 1)
 		splash(at, fruit, 14, 11)
 		ring(at, fruit[1], 16)
-		wheel = makeWheel(at, bait)
 		-- slower and slower, and it stops on the pet that comes
 		local goal = #wheel.list
 		for i, e in ipairs(wheel.list) do if e.name == info.name then goal = i end end
