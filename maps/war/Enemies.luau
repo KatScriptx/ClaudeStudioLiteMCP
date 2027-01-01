@@ -497,10 +497,11 @@ local function fight(e)
 	e.model:SetAttribute("Doing", "cover")
 	aim(e, false)
 	local camping = os.clock() - e.spotSince > E.Patience
-	local s = choose(e, camping)
+	-- you stay in one place: now and then he comes for you. Otherwise he keeps shooting from his trench
+	if camping then e.spotSince, e.bold = os.clock(), rng:NextNumber() < E.Bold end
+	local s = choose(e, camping and (GRAY or e.bold))
 	if s then
 		e.cover, e.lastCover = s, s.key
-		if camping then e.spotSince, e.bold = os.clock(), rng:NextNumber() < E.Bold end
 		-- on a long way he may stop low for a look at you, and then run on
 		local long = ((s.at - e.root.Position) * FLAT).Magnitude
 		local look = long > 30 and rng:NextNumber() < 0.45 and os.clock() + rng:NextNumber(0.7, 1.4)
@@ -610,7 +611,7 @@ local function spawnOne(n)
 	end)
 	task.spawn(function()
 		while alive(e) do
-			local ok, err = pcall(function() if e.aware then fight(e) else wander(e) end end)
+			local ok, err = pcall(function() if e.aware then if not e.woke then e.woke, e.spotSince = true, os.clock() end fight(e) else e.woke = false wander(e) end end)
 			if not ok then warn("Enemy: " .. tostring(err)) task.wait(1) end
 			task.wait()
 		end
