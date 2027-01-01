@@ -58,9 +58,9 @@ for i, s in {{-2, 4.25, -0.8, 0}, {2, 4.25, -0.8, 0}, {-3.25, 4.9, 5.6, -90}, {3
 	weld(p)
 end
 for _, x in {-2.75, 2.75} do
-	local p = new("Part", {Name = "Headlight", Size = Vector3.one * 0.2, CFrame = CFrame.new(x, 4.9, -9.5), Transparency = 1, CanCollide = false, CanTouch = false, CanQuery = false, Massless = true}, m)
+	local p = new("Part", {Name = "Headlight", Size = Vector3.one * 0.2, CFrame = CFrame.new(x, 4.9, -9.5) * CFrame.Angles(math.rad(-9), 0, 0), Transparency = 1, CanCollide = false, CanTouch = false, CanQuery = false, Massless = true}, m)
 	weld(p)
-	new("SpotLight", {Face = Enum.NormalId.Front, Color = Color3.fromRGB(255, 224, 170), Range = 60, Angle = 62, Brightness = 2.2, Shadows = false, Enabled = false}, p)
+	new("SpotLight", {Face = Enum.NormalId.Front, Color = Color3.fromRGB(255, 224, 170), Range = 60, Angle = 78, Brightness = 9, Shadows = false, Enabled = false}, p)
 end
 m.Parent = game.ServerStorage
 -- the road from the end of the town street to the big road

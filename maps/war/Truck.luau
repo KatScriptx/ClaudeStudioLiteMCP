@@ -79,17 +79,19 @@ UIS.InputEnded:Connect(function(i) if i.KeyCode == Enum.KeyCode.Space then braki
 -- your thumb: the raw stick, not turned by the camera
 local controls
 task.spawn(function()
-	local ok, e = pcall(function() controls = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 20)):GetControls() end)
-	if not ok then warn("Truck: no controls " .. tostring(e)) end
+	local module = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 20)
+	if module then pcall(function() controls = require(module):GetControls() end) end
 end)
 local function stick()
 	local v = workspace:GetAttribute("TestStick")
 	if v then return v.X, v.Y end
 	if controls then local ok, m = pcall(function() return controls:GetMoveVector() end) if ok and m then return m.X, -m.Z end end
+	-- without Roblox's own control script: the walking direction, seen from the camera
 	local _, h = me()
 	if not h then return 0, 0 end
-	local m = cam.CFrame:VectorToObjectSpace(h.MoveDirection)
-	return m.X, -m.Z
+	local l = cam.CFrame.LookVector * Vector3.new(1, 0, 1)
+	l = l.Magnitude > 0.01 and l.Unit or -Vector3.zAxis
+	return h.MoveDirection:Dot(l:Cross(Vector3.yAxis)), h.MoveDirection:Dot(l)
 end
 
 -- the camera: behind the truck. Slide on the right side to look around, and it comes back by itself
@@ -185,7 +187,7 @@ Run:BindToRenderStep("WarTruck", Enum.RenderPriority.Camera.Value + 2, function(
 	if near then enter.Text = near.Seat1.Occupant and "GET IN" or "DRIVE" end
 	if not driver then return end
 	local o = Drive.origin(mine)
-	meter.Text = math.floor(math.abs(speed) * 0.62 + 0.5) .. " km/h"
+	meter.Text = math.floor(math.abs(speed) + 0.5) .. " km/h"
 	local _, y = o:ToOrientation()
 	yaw += wrap(y - yaw) * (1 - exp(-dt * (2.2 + math.clamp(math.abs(speed) / 20, 0, 1) * 2.4)))
 	if os.clock() - slid > 1.3 and next(touches) == nil then

@@ -30,5 +30,6 @@ put(SPS, "WarMap", "LocalScript", src.Map)
 local out = what == "all" and loadstring(get("truck.luau"))(base, 90977361094016, true) or ""
 local o = SPS:FindFirstChild("Test_DeleteMe") if o then o:Destroy() end
 workspace:SetAttribute("TestStick", nil)
-if test then put(SPS, "Test_DeleteMe", "LocalScript", get("test/Client_DeleteMe.luau")) end
+o = SSS:FindFirstChild("Test_DeleteMe") if o then o:Destroy() end
+if test then put(SPS, "Test_DeleteMe", "LocalScript", get("test/Client_DeleteMe.luau")) put(SSS, "Test_DeleteMe", "Script", get("test/Server_DeleteMe.luau")) end
 return "installed " .. what .. (test and " TEST " or " ") .. tostring(out)
