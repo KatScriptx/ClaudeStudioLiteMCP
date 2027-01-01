@@ -87,9 +87,6 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset = "WarHud", false, true
 gui.DisplayOrder = 10
-local scale = Instance.new("UIScale") scale.Parent = gui
-local function fit() scale.Scale = math.clamp(cam.ViewportSize.X / 1000, 0.7, 1) end
-cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit) fit()
 gui.Parent = player:WaitForChild("PlayerGui")
 local function make(class, props, parent) local o = Instance.new(class) for k, v in props do o[k] = v end o.Parent = parent or gui return o end
 local dot = make("Frame", {Size = UDim2.fromOffset(4, 4), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(225, 222, 210), BackgroundTransparency = 0.35, BorderSizePixel = 0})
@@ -177,25 +174,43 @@ local function onPress(b, down, up)
 	end)
 	if Run:IsStudio() then b:GetAttributeChangedSignal("ClaudeTap"):Connect(function() b:SetAttribute("ClaudeTapGot", b:GetAttribute("ClaudeTap")) down() end) end
 end
+local places = {}
+-- size, x and y count in jump buttons, from the middle of the jump button. With left they count from the left side and the top of the thumbstick area
 local function button(text, size, x, y, left)
-	local b = make("TextButton", {Name = text, Text = text, Size = UDim2.fromOffset(size, size), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(left and 0 or 1, left and x or -x, 1, -y), BackgroundColor3 = Color3.fromRGB(24, 24, 24), BackgroundTransparency = 0.5, AutoButtonColor = false, Font = Enum.Font.Oswald, TextSize = math.floor(size * 0.24), TextColor3 = Color3.fromRGB(232, 228, 214), Visible = UIS.TouchEnabled})
+	local b = make("TextButton", {Name = text, Text = text, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(24, 24, 24), BackgroundTransparency = 0.5, AutoButtonColor = false, Font = Enum.Font.Oswald, TextColor3 = Color3.fromRGB(232, 228, 214), Visible = UIS.TouchEnabled})
+	places[b] = {size, x, y, left}
 	make("UICorner", {CornerRadius = UDim.new(1, 0)}, b)
 	make("UIStroke", {Color = Color3.fromRGB(232, 228, 214), Transparency = 0.45, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, b)
 	return b
 end
 local dragging, dragAt
 local function fireDown(i) fire() if i then dragging, dragAt = i, i.Position end end
-onPress(button("FIRE", 96, 250, 130), fireDown)
-onPress(button("SHOOT", 70, 90, 300, true), fireDown)
-local aimButton = button("AIM", 80, 110, 265)
+onPress(button("FIRE", 0.95, -1.15, -0.1), fireDown)
+onPress(button("SHOOT", 0.68, 0.6, -1.75, true), fireDown)
+local aimButton = button("AIM", 0.78, -0.02, -1.05)
 onPress(aimButton, function() setAim(not aiming) end)
-onPress(button("RELOAD", 66, 222, 250), reload)
-local crouchButton = button("CROUCH", 66, 355, 75)
+onPress(button("RELOAD", 0.62, -0.88, -0.98), reload)
+local crouchButton = button("CROUCH", 0.62, -2.05, 0.2)
 onPress(crouchButton, function() setStance(stance == "Crouch" and "Stand" or "Crouch") end)
-local proneButton = button("PRONE", 66, 365, 155)
+local proneButton = button("PRONE", 0.62, -1.98, -0.52)
 onPress(proneButton, function() setStance(stance == "Prone" and "Crouch" or "Prone") end)
-local runButton = button("RUN", 70, 180, 300, true)
+local runButton = button("RUN", 0.68, 1.4, -1.75, true)
 onPress(runButton, function() if stance ~= "Stand" then setStance("Stand") end if stance == "Stand" then running = not running if running then setAim(false) end end end)
+task.spawn(function() -- again and again, because the jump button moves when the screen turns
+	while UIS.TouchEnabled do
+		local touch = player.PlayerGui:FindFirstChild("TouchGui")
+		local jump = touch and touch:FindFirstChild("JumpButton", true)
+		local v, top = cam.ViewportSize, game:GetService("GuiService"):GetGuiInset().Y
+		local d = jump and jump.AbsoluteSize.X > 10 and jump.AbsoluteSize.X or 90
+		local m = jump and jump.AbsoluteSize.X > 10 and jump.AbsolutePosition + jump.AbsoluteSize / 2 + Vector2.new(0, top) or Vector2.new(v.X - 110, v.Y - 110)
+		for b, p in places do
+			b.Size = UDim2.fromOffset(d * p[1], d * p[1])
+			b.TextSize = math.max(10, math.floor(d * p[1] * 0.24))
+			b.Position = UDim2.fromOffset((p[4] and 0 or m.X) + p[2] * d, m.Y + p[3] * d)
+		end
+		task.wait(0.5)
+	end
+end)
 UIS.InputChanged:Connect(function(i) -- you can turn while you hold the fire button
 	if i == dragging then
 		if i.UserInputState == Enum.UserInputState.Change then
@@ -277,7 +292,7 @@ Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	walkK += ((ground and math.clamp(real / S.Walk, 0, 1.5) or 0) - walkK) * (1 - exp(-dt * 9))
 	local before = math.floor(stepT / math.pi)
 	stepT += real * dt * (mud and 0.72 or 0.55) * (ground and 1 or 0)
-	if math.floor(stepT / math.pi) ~= before and real > 2 then play("step", nil, math.clamp(real / S.Run, 0.3, 1) * (mud and 1.5 or 1)) if mud then dipV -= 1.6 end end
+	if math.floor(stepT / math.pi) ~= before and real > 2 then play(mud and "mudStep" or "step", nil, math.clamp(real / S.Run, 0.3, 1)) if mud then dipV -= 1.6 end end
 	-- springs
 	local look2 = cam.CFrame.LookVector
 	if lastLook then
@@ -299,7 +314,7 @@ Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	if busy == "bolt" then
 		local u = (now - busyAt - 0.18) / (S.BoltTime - 0.18)
 		open, slide, hand = bell(u, 0.08, 0.26, 0.74, 0.9), bell(u, 0.24, 0.44, 0.52, 0.76), bell(u, -0.1, 0.1, 0.9, 1.05)
-		low, roll = bell(u, 0, 0.25, 0.75, 1) * 0.13, bell(u, 0, 0.25, 0.75, 1) * 12
+		low, roll = bell(u, 0, 0.25, 0.75, 1) * (0.1 + 0.16 * a), bell(u, 0, 0.25, 0.75, 1) * 12
 		once("bolt", 0.14, u) once("boltClose", 0.7, u)
 		if u >= 1 then busy = nil if ammo < 1 then reload() end end
 	elseif busy == "reload" then
@@ -324,7 +339,7 @@ Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		* CFrame.new(sin(stepT) * 0.05 * bob + swayX * (1 - a * 0.8), -math.abs(cos(stepT)) * 0.05 * bob + sin(now * 1.6) * 0.008 * (1 - a) + dip * 0.12 + swayY * (1 - a * 0.8) - low, back * 0.9)
 		* CFrame.Angles(rad(kick * 0.9 - low * 60) - rad(14) * tilt, rad(38) * tilt + swayX * 0.4 * (1 - a), rad(roll) + sin(stepT) * 0.03 * bob + rad(14) * tilt)
 		* CFrame.new(0, -0.1 * tilt, 0.1 * tilt)
-	local boltMove = CFrame.new(0, -0.11, slide * 0.34) * CFrame.Angles(0, 0, rad(62) * open) * CFrame.new(0, 0.11, 0)
+	local boltMove = CFrame.new(0, -0.11, slide * 0.34) * CFrame.Angles(0, 0, rad(48) * open) * CFrame.new(0, 0.11, 0)
 	for _, g in gunParts do g[1].CFrame = pose * (g[3] and boltMove or CFrame.identity) * g[2] end
 	clip.Transparency = showClip and 0 or 1
 	clip.CFrame = pose * CFrame.new(0, 0.12 - clipDown * 0.3, -0.12)
