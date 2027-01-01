@@ -103,7 +103,9 @@ local function makeWheel(bait)
 		local v = cam:WorldToViewportPoint(at + Vector3.new(0, 9, 0))
 		gui.Visible = v.Z > 0
 		local px = math.clamp(8 * cam.ViewportSize.Y / (2 * math.tan(math.rad(cam.FieldOfView / 2)) * math.max(v.Z, 1)), 64, cam.ViewportSize.Y * 0.34)
-		gui.Size, gui.Position = UDim2.fromOffset(px, px * 1.2), UDim2.fromOffset(v.X, v.Y)
+		px = math.round(px / 24) * 24 -- in big steps: a 3D picture is empty for a moment each time its size changes
+		if gui.Size.X.Offset ~= px then gui.Size = UDim2.fromOffset(px, px * 1.2) end
+		gui.Position = UDim2.fromOffset(v.X, v.Y)
 	end
 	local box = make("Frame", {BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92)}, gui)
 	local scale = make("UIScale", {}, box)
@@ -132,15 +134,15 @@ local function makeWheel(bait)
 	-- waiting: tiny, behind the Roblox button. It is never hidden, because then the models would have to load again
 	local function park()
 		if moving then moving:Disconnect() moving = nil end
-		scale.Scale, text.Text = 1, ""
+		scale.Scale, text.Text, box.Position = 1, "", UDim2.fromScale(0.5, 0.5)
 		gui.Visible, gui.Size, gui.Position = true, UDim2.fromOffset(6, 7), UDim2.fromOffset(30, 32)
 		wheel.busy = false
 	end
 	park()
 	function wheel.open(where)
 		at, wheel.busy = where, true
-		scale.Scale = 0.02
 		follow()
+		wheel.show(#list) -- starts with the ???
 		moving = Run.RenderStepped:Connect(follow)
 	end
 	function wheel.show(i, final)
@@ -149,8 +151,9 @@ local function makeWheel(bait)
 		local top = final and e.real or e.card
 		top.ZIndex = above
 		text.Text = e.secret and not final and "???" or e.name
-		scale.Scale = final and 1.35 or 1.1
-		tween(scale, final and 0.45 or 0.12, {Scale = final and 1.15 or 1}, final and Enum.EasingStyle.Back or nil)
+		-- it hops. Growing would make the picture flicker
+		box.Position = UDim2.fromScale(0.5, final and 0.2 or 0.42)
+		tween(box, final and 0.7 or 0.12, {Position = UDim2.fromScale(0.5, 0.5)}, final and Enum.EasingStyle.Bounce or nil)
 	end
 	function wheel.close()
 		tween(scale, 0.25, {Scale = 0}, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Connect(park)
