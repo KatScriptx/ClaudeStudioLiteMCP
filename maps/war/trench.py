@@ -145,7 +145,7 @@ def trench(side, z, front, exits, dug, sniper, ladders):
         # fire step: a wooden platform with one lower step
         for a, b in pieces(s, W - 1.2, [(c, h + .25) for c, h in gapsF]):
             n = max(1, round((b - a) / 5)); solid("Step", (b - a, S - F, 2.3), s.P((a + b) / 2, W - 1.15, (S + F) / 2), frame)
-            solid("StepRamp", (b - a, S - F, 3.3), s.P((a + b) / 2, W - 2.3 - 1.65, (S + F) / 2), (UP.cross(s.n), UP, s.n), Wedge=True)
+            solid("StepRamp", (b - a, S - F, 3.9), s.P((a + b) / 2, W - 2.3 - 1.95, (S + F) / 2), (UP.cross(s.n), UP, s.n), Wedge=True)
             for k in range(n):
                 c, d = a + (b - a) * k / n, a + (b - a) * (k + 1) / n; g = chunk(side, s.P((c + d) / 2, 0, 0).x); m = (c + d) / 2
                 for j in range(3): box(g, rng.choice(("wood", "woodL")), s.P(m, W - .45 - j * .77, S - .09 + rng.uniform(-.02, .02)), frame, (d - c - .04, .2, .72), .006)
