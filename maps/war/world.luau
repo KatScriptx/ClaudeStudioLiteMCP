@@ -5,6 +5,7 @@ local D = loadstring(get(base .. "WorldData.luau"))()
 local AT = Vector3.new(400, 0, 0) -- the middle of the trench
 local T = workspace.Terrain
 local N, HALF, SEA = D.size, D.size * 2, D.sea
+local run = {} _G.WorldRun = run -- a newer run stops this one
 local function say(s) T:SetAttribute("World", s) end
 local byte = string.byte
 local function lines(s) local t = {} for l in s:gmatch("[^\n]+") do table.insert(t, l) end return t end
@@ -32,8 +33,8 @@ local function land(file, started)
 	for i = 0, cols - 1 do column(i) if os.clock() - clock > 0.02 then task.wait() clock = os.clock() end end
 	for cx = 0, cols - 1, 32 do
 		local nx = math.min(32, cols - cx)
-		for cz = 0, N - 1, 32 do
-			local nz = math.min(32, N - cz)
+		for cz = 0, N - 1, 160 do -- few big writes: every write costs more when there is more land
+			local nz = math.min(160, N - cz)
 			local lo, hi = math.huge, -math.huge
 			for x = cx, cx + nx - 1 do local h, w = H[x], W[x] for z = cz + 1, cz + nz do local v = h[z] if v < lo then lo = v end if v > hi then hi = v end if w[z] > hi then hi = w[z] end end end
 			if lo > -900 and hi <= SEA and lo < SEA - 58 and hi <= SEA then hi = SEA end
@@ -62,6 +63,7 @@ local function land(file, started)
 			T:WriteVoxelChannels(Region3.new(a, a + Vector3.new(nx * 4, ny * 4, nz * 4)), 4, {SolidMaterial = S, SolidOccupancy = O, LiquidOccupancy = Q})
 			if os.clock() - clock > 0.02 then task.wait() clock = os.clock() end
 		end
+		if _G.WorldRun ~= run then return end
 		say(string.format("land %d, %d of %d columns, %.0f s", file, cx + nx, cols, os.clock() - started))
 	end
 end
@@ -135,7 +137,8 @@ task.spawn(function()
 		if what == "things" then things() return end
 		if what == "sea" then sea() return end
 		local t = os.clock()
-		for f = from, to do land(f, t) task.wait(0.3) end
+		if what == "land" and from == 0 then T:Clear() end
+		for f = from, to do if _G.WorldRun ~= run then return end land(f, t) task.wait(0.3) end
 		say(string.format("land done %d-%d in %.0f s", from, to, os.clock() - t))
 	end)
 	if not ok then say("ERROR " .. tostring(e)) end
