@@ -270,11 +270,11 @@ H.one('''	local mine = {Index = {index, fillIndex}, Rebirth = {rebirth, fillRebi
 			local look = TIERS[bait.Tier] or {"Secret", nil, "FFE07A", "EE7A14"}
 			local c = block("Frame", bag.content, 12 + (i - 1) % 3 * 189, 10 + math.floor((i - 1) / 3) * 148, 178, 138, "FFFFFF", "FFFFFF", 14)
 			studded(c, 178, 138, 0.82)
-			local name = label(c, "", 15, 6, 4, 166, 20)
+			local name = label(c, "", 17, 6, 4, 166, 22)
 			local pic = icon(c, bait.Icon, 54, 9, 28, 0, 16)
-			local text = label(c, "", 12, 70, 26, 102, 58, true)
+			local text = label(c, "", 15, 68, 27, 108, 58, true)
 			text.TextWrapped = true
-			local level = label(c, "", 13, 0, 85, 178, 16)
+			local level = label(c, "", 14, 0, 85, 178, 18)
 			local use = block("TextButton", c, 10, 104, 158, 27, "FFFFFF", "FFFFFF", 16)
 			shine(use)
 			local useText = label(use, "", 15, 0, -1, 158, 27, false, 20)
@@ -287,7 +287,7 @@ H.one('''	local mine = {Index = {index, fillIndex}, Rebirth = {rebirth, fillRebi
 				c.UIGradient.Color = ColorSequence.new(hex(l > 0 and look[3] or "3A4A86"), hex(l > 0 and look[4] or "18234F"))
 				for k, o in ipairs(pic:GetChildren()) do if o:IsA("ImageLabel") then o.ImageColor3 = l > 0 and k == 1 and WHITE or INK end end
 				name.Text = l > 0 and bait.Name or "???"
-				text.Text = l > 0 and bait.Text(bait, l) or "Open crates to find it"
+				text.Text = l > 0 and bait.Text(bait, l) or "Find it in crates"
 				local need = Baits.NEED[l + 1]
 				level.Text = l == 0 and "" or need and "Level " .. l .. "  (" .. n .. "/" .. need .. ")" or "Level " .. l .. "  MAX"
 				use.Visible = l > 0

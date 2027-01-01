@@ -12,22 +12,22 @@ B.Order = {"apple", "honey", "fish", "mushroom", "gold", "moon"}
 -- Model: blocks {x, y, z, width, height, depth, colour}, y is the bottom
 B.List = {
 	apple = {Name = "Apple", Tier = 1, Icon = img(99965089651229), Stop = {1, 1.5, 2},
-		Text = function(b, l) return "Pets stop for " .. b.Stop[l] .. "s to eat" end,
+		Text = function(b, l) return "Pets stop " .. b.Stop[l] .. "s to eat" end,
 		Model = {{0, 0, 0, 2.2, 0.4, 2.2, "B2182E"}, {0, 0.4, 0, 2.8, 1.7, 2.8, "DD3246"}, {0, 2.1, 0, 2, 0.4, 2, "DD3246"}, {0, 2.3, 0, 0.4, 0.9, 0.4, "7A4824"}, {0.7, 2.8, 0, 1.1, 0.3, 0.7, "55B42E"}}},
 	honey = {Name = "Honey", Tier = 2, Icon = img(97684985095682), Slow = {0.7, 0.6, 0.5},
-		Text = function(b, l) return "Sticky! Pets run " .. math.round((1 - b.Slow[l]) * 100) .. "% slower" end,
+		Text = function(b, l) return "Pets run " .. math.round((1 - b.Slow[l]) * 100) .. "% slower" end,
 		Model = {{0, 0, 0, 2.6, 2, 2.6, "C9742F"}, {0, 2, 0, 2.8, 0.6, 2.8, "F2AE22"}, {1.1, 1.2, -1.2, 0.6, 0.9, 0.6, "F2AE22"}, {-0.8, 0.9, -1.2, 0.6, 1.2, 0.6, "F2AE22"}, {0, 2.6, 0, 2.4, 0.5, 2.4, "E6D3AE"}}},
 	fish = {Name = "Fish", Tier = 3, Icon = img(122590756439787), Stop = {3, 4, 5}, Worlds = {Ice = true, Swamp = true}, Else = 1,
-		Text = function(b, l) return "Ice and Swamp pets stop for " .. b.Stop[l] .. "s, others 1s" end,
+		Text = function(b, l) return "Ice + Swamp: stop " .. b.Stop[l] .. "s. Others: 1s" end,
 		Model = {{0, 0.3, 0, 3, 1.4, 1.2, "3FA6E4"}, {0, 0.1, 0, 2.4, 0.5, 1, "BFE6F5"}, {1.9, 0.2, 0, 0.9, 1.8, 0.6, "1F73BE"}, {0, 1.6, 0, 1.2, 0.5, 0.5, "1F73BE"}, {-1, 1, 0, 0.5, 0.5, 1.3, "15151F"}}},
 	mushroom = {Name = "Sleepy Mushroom", Short = "Mushroom", Tier = 4, Icon = img(105182443130055), Wake = {2, 3, 4}, Quiet = {0.7, 0.55, 0.4},
-		Text = function(b, l) return "Guardians take " .. b.Wake[l] .. "s longer to wake up" end,
+		Text = function(b, l) return "Guardian sleeps " .. b.Wake[l] .. "s longer" end,
 		Model = {{0, 0, 0, 1.2, 1.5, 1.2, "EADBBE"}, {0, 1.4, 0, 3.2, 0.8, 3.2, "6B50D6"}, {0, 2.2, 0, 2.2, 0.7, 2.2, "6B50D6"}, {0.5, 2.5, -0.4, 0.8, 0.5, 0.8, "CFC2F5"}, {-1.2, 1.7, 0.6, 0.8, 0.6, 0.8, "CFC2F5"}, {0.9, 1.7, -1.2, 0.7, 0.6, 0.7, "CFC2F5"}}},
 	gold = {Name = "Golden Berry", Short = "Gold Berry", Tier = 5, Icon = img(132278529227985), Luck = {2, 3, 4},
-		Text = function(_, l) return ({"Rarer pets show up near you", "Much rarer pets show up near you", "The rarest pets show up near you"})[l] end,
+		Text = function(_, l) return ({"Rarer pets come near you", "Much rarer pets near you", "The rarest pets near you"})[l] end,
 		Model = {{-0.8, 0, 0, 1.3, 1.3, 1.3, "F2B326"}, {0.8, 0, 0.2, 1.3, 1.3, 1.3, "E29A18"}, {0, 0, -0.9, 1.3, 1.3, 1.3, "F7C843"}, {0, 1.1, 0, 1.4, 1.3, 1.4, "F2B326"}, {0.6, 2.3, 0, 1.1, 0.3, 0.7, "2FA596"}, {-0.6, 2.3, 0, 1.1, 0.3, 0.7, "2FA596"}}},
 	moon = {Name = "Moon Berry", Tier = 7, Icon = img(110134059766964), Stop = {2, 2.5, 3}, Visit = {10, 7, 5},
-		Text = function(b, l) return "The Kitsune comes about every " .. b.Visit[l] .. " min" end,
+		Text = function(b, l) return "Kitsune about every " .. b.Visit[l] .. " min" end,
 		Model = {{0, 0, 0, 2.2, 0.4, 2.2, "1F1566"}, {0, 0.4, 0, 2.8, 1.7, 2.8, "3A2AA0"}, {0, 2.1, 0, 2, 0.4, 2, "3A2AA0"}, {0.1, 0.7, -1.2, 0.5, 1.1, 0.7, "8FDDE8"}, {0.5, 2.4, 0, 0.5, 0.8, 0.5, "2FB8A8"}, {-0.5, 2.4, 0, 0.5, 0.8, 0.5, "2FB8A8"}}},
 }
 
