@@ -236,6 +236,7 @@ local touches = {} -- fingers that turn the view: all of them, also the ones tha
 local function onPress(b, down, up)
 	b.InputBegan:Connect(function(i)
 		if i.UserInputType ~= Enum.UserInputType.Touch and i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+		if i.UserInputState ~= Enum.UserInputState.Begin then return end -- a finger that only slides over the button, from the move stick, doesn't press it
 		if i.UserInputType == Enum.UserInputType.Touch then touches[i] = i.Position end
 		down(i)
 		local done
@@ -244,7 +245,7 @@ local function onPress(b, down, up)
 	if Run:IsStudio() then b:GetAttributeChangedSignal("ClaudeTap"):Connect(function() b:SetAttribute("ClaudeTapGot", b:GetAttribute("ClaudeTap")) down() end) end
 end
 local places = {}
--- size, x and y count in jump buttons, from the middle of the jump button. With left they count from the left side and the top of the thumbstick area
+-- size, x and y count in jump buttons, from the middle of the jump button. With left: x from the left side, and it stands above the part of the screen where you move (the lower two thirds)
 local function button(text, size, x, y, left)
 	local b = make("TextButton", {Name = text, Text = text, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(24, 24, 24), BackgroundTransparency = 0.5, AutoButtonColor = false, Font = Enum.Font.Oswald, TextColor3 = Color3.fromRGB(232, 228, 214), Visible = UIS.TouchEnabled})
 	places[b] = {size, x, y, left}
@@ -254,7 +255,7 @@ local function button(text, size, x, y, left)
 end
 local function fireDown() fire() end
 onPress(button("FIRE", 0.95, -1.15, -0.1), fireDown)
-onPress(button("SHOOT", 0.68, 0.6, -1.75, true), fireDown)
+onPress(button("SHOOT", 0.68, 0.6, 0, true), fireDown)
 local aimButton = button("AIM", 0.78, -0.02, -1.05)
 onPress(aimButton, function() setAim(not aiming) end)
 onPress(button("RELOAD", 0.62, -0.88, -0.98), reload)
@@ -262,7 +263,7 @@ local crouchButton = button("CROUCH", 0.62, -2.05, 0.2)
 onPress(crouchButton, function() setStance(stance == "Crouch" and "Stand" or "Crouch") end)
 local proneButton = button("PRONE", 0.62, -1.98, -0.52)
 onPress(proneButton, function() setStance(stance == "Prone" and "Crouch" or "Prone") end)
-local runButton = button("RUN", 0.68, 1.4, -1.75, true)
+local runButton = button("RUN", 0.66, -1.72, -1.24)
 onPress(runButton, function() if seat() then return end if stance ~= "Stand" then setStance("Stand") end if stance == "Stand" then running = not running if running then setAim(false) end end end)
 task.spawn(function() -- again and again, because the jump button moves when the screen turns
 	while UIS.TouchEnabled do
@@ -274,7 +275,7 @@ task.spawn(function() -- again and again, because the jump button moves when the
 		for b, p in places do
 			b.Size = UDim2.fromOffset(d * p[1], d * p[1])
 			b.TextSize = math.max(10, math.floor(d * p[1] * 0.24))
-			b.Position = UDim2.fromOffset((p[4] and 0 or m.X) + p[2] * d, m.Y + p[3] * d)
+			b.Position = UDim2.fromOffset((p[4] and 0 or m.X) + p[2] * d, p[4] and math.min(m.Y - 1.75 * d, v.Y / 3 - d * p[1] / 2 - 8) or m.Y + p[3] * d)
 		end
 		task.wait(0.5)
 	end
