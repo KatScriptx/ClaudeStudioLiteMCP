@@ -16,16 +16,17 @@ local CRATE = { -- planks, frame, lid, lid frame, paw
 local SEE = 170 -- farther away nobody has to draw it
 local SHAKE = 1.15 -- seconds
 
--- {sound, how loud, speed}. All are free to use: Roblox's own, Pro Sound Effects, and SFXMint (CC0)
+-- {sound, how loud, speed, where it starts}. All are free to use: Roblox's own, Pro Sound Effects, and SFXMint (CC0)
 local SOUNDS = {
-	fall = {"rbxasset://sounds/swoosh.wav", 0.25, 0.8},
-	land = {"rbxassetid://9120884415", 0.9, 1},
-	shake = {"rbxassetid://9120921318", 0.8, 1},
-	chest = {"rbxassetid://94207950850899", 0.6, 1.1},
-	pop = {"rbxassetid://132676875202671", 0.6, 1},
-	rare = {"rbxassetid://91975674162777", 0.6, 1},
-	secret = {"rbxassetid://79265118434163", 0.9, 1},
-	collect = {"rbxassetid://98938715566015", 0.5, 1},
+	fall = {"rbxasset://sounds/swoosh.wav", 0.3, 0.8, 0},
+	land = {"rbxassetid://9120871246", 0.35, 1, 0.48}, -- a wood log
+	shake = {"rbxassetid://9120921318", 1.3, 1, 0.4}, -- rattling wood
+	boing = {"rbxassetid://75198513397313", 2.5, 1.15, 0}, -- the lid
+	pop = {"rbxassetid://132676875202671", 0.45, 1, 0},
+	rare = {"rbxassetid://91975674162777", 0.5, 1, 0},
+	secret = {"rbxassetid://92299772821202", 1, 1, 0},
+	magic = {"rbxassetid://111710648282134", 0.9, 1.2, 0.2},
+	collect = {"rbxassetid://98938715566015", 0.3, 1, 0},
 }
 
 local function make(class, props, parent)
@@ -55,6 +56,7 @@ local function sound(name, at, loud, speed, looped)
 	local p = part(Vector3.one, CFrame.new(at), WHITE, {Transparency = 1, Name = "Sound"})
 	local o = make("Sound", {SoundId = s[1], Volume = s[2] * (loud or 1), PlaybackSpeed = s[3] * (speed or 1), RollOffMinDistance = 35, RollOffMaxDistance = 160, RollOffMode = Enum.RollOffMode.InverseTapered, Looped = looped == true}, p)
 	o:Play()
+	if s[4] > 0 then o.TimePosition = s[4] end
 	if not looped then task.delay(5, function() p:Destroy() end) end
 	return o, p
 end
@@ -295,8 +297,9 @@ local function open(info)
 		c.opened = true
 		local at = c.cf.Position
 		-- each one a bit higher than the one before
-		if many then sound("pop", at, 0.8, 0.9 + c.turn * 0.06) else sound("chest", at, 1, 0.95 + c.turn * 0.07) sound("pop", at, 0.7, 0.95 + c.turn * 0.1) end
-		if c.bait.Tier >= 5 then sound("secret", at) elseif c.bait.Tier == 4 then sound("rare", at, many and 0.7 or 1) end
+		sound("boing", at, many and 0.5 or 1, 0.95 + math.random() * 0.15)
+		sound("pop", at, 1, many and 0.9 + c.turn * 0.06 or 0.95 + c.turn * 0.12)
+		if c.bait.Tier >= 5 then sound("secret", at) sound("magic", at) elseif c.bait.Tier == 4 then sound("rare", at, many and 0.7 or 1) end
 		splash(at + V(0, 3.4, 0), {c.color, c.deep, wood[1]}, many and 9 or 18, 13 + c.bait.Tier, floor)
 		ring(at, c.color, 16 + c.bait.Tier * 2, true)
 		if c.bait.Tier >= 5 then beam(at, c.color, 3, 3) end
@@ -374,6 +377,7 @@ local function open(info)
 		if shaking > 0.02 and not ending then
 			if not rattle then rattle, rattleAt = sound("shake", middle, 0, 1, true) end
 			rattle.Volume, rattle.PlaybackSpeed = SOUNDS.shake[2] * (0.15 + 0.85 * shaking), SOUNDS.shake[3] * (0.9 + 0.35 * shaking)
+			if rattle.TimePosition > 2.2 then rattle.TimePosition = SOUNDS.shake[4] end -- the start of it is silent
 		elseif rattle then
 			rattle.Volume = math.max(0, rattle.Volume - dt * 5)
 		end
