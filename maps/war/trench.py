@@ -156,8 +156,8 @@ def trench(side, z, front, exits, dug, sniper, ladders):
                 box(g, "woodD", s.P(u + k * .1, W - 1.15, (S + F) / 2 - .1), frame, (.18, S - F - .2, 2.2)); box(g, "woodD", s.P(u + k * .1, W - 2.95, (S * .5 + F * 1.5) / 2 - .1), frame, (.18, (S - F) / 2 - .2, 1.3))
             for k in range(int((b - a) / 5.5)):
                 u = a + (b - a) * (k + .5) / int((b - a) / 5.5)
-                if not (s.i == sniper and abs(u) < 1.5): spots.append((side, tuple(s.P(u, W - 1.0, S)), tuple(s.t)))
-            if s.i == sniper and a < 0 < b: spots.append((side, tuple(s.P(0, W - 1.0, S)), tuple(s.t)))
+                if not (s.i == sniper and abs(u) < 1.5): spots.append((side, tuple(s.P(u, W - 1.35, S)), tuple(s.t)))
+            if s.i == sniper and a < 0 < b: spots.append((side, tuple(s.P(0, W - 1.35, S)), tuple(s.t)))
         if s.i == sniper: sniper_nest(s, side)
         if s.i in exits: exit_ramp(s, side)
         if s.i == dug: dugout(s, side)

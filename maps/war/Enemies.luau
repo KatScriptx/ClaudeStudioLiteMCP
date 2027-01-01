@@ -51,6 +51,7 @@ end
 -- Moving: the thinking part only says where to (e.want) and how fast (e.pace). The driver at the end gives him weight:
 -- he speeds up, slows down and turns little by little
 local function halt(e) e.want, e.pace = Vector3.zero, 0 end
+local BODY = {AgentRadius = GRAY and 1.8 or 1.1, AgentHeight = 5, AgentCanJump = false}
 local wires = {}
 for _, w in walls:GetChildren() do if w.Name == "Wire" then table.insert(wires, w) end end
 -- barbed wire: bullets go through it, people don't
@@ -94,7 +95,7 @@ local function go(e, goal, speed, stop, watch, low)
 	local start = e.root.Position
 	local points = {goal}
 	if ((start - goal) * FLAT).Magnitude > 7 or math.abs(start.Y - 3 - goal.Y) > 2.2 and math.abs(start.Y - goal.Y) > 2.2 or not clear(start, goal) then
-		local path = PFS:CreatePath({AgentRadius = 1.8, AgentHeight = 5, AgentCanJump = false})
+		local path = PFS:CreatePath(BODY)
 		local ok = pcall(path.ComputeAsync, path, start, goal)
 		if ok and path.Status == Enum.PathStatus.Success then
 			points = {}
@@ -348,7 +349,7 @@ local function charge(e, quick)
 		else
 			if not path or os.clock() - asked > 1 then
 				asked = os.clock()
-				local p = PFS:CreatePath({AgentRadius = 1.8, AgentHeight = 5, AgentCanJump = false})
+				local p = PFS:CreatePath(BODY)
 				local ok = pcall(p.ComputeAsync, p, e.root.Position, to)
 				path, step = ok and p.Status == Enum.PathStatus.Success and p:GetWaypoints() or {}, 2
 			end
@@ -385,6 +386,15 @@ local function wander(e)
 			pause(e, rng:NextNumber(0.7, 1.8), stop)
 			if not e.aware then go(e, s.at, E.Walk, stop) end
 		end
+	end
+	-- on guard at the sandbags: he looks over at your side
+	if s and s.along and not e.aware and alive(e) and ((s.at - e.root.Position) * FLAT).Magnitude < 2 then
+		local watch = os.clock() + rng:NextNumber(4, 10)
+		while os.clock() < watch and alive(e) and not e.aware do
+			e.face = e.root.Position + Vector3.new(rng:NextNumber(-0.8, 0.8), 0, 1).Unit * 30
+			pause(e, rng:NextNumber(1, 2.4), stop)
+		end
+		e.face = nil
 	end
 	pause(e, rng:NextNumber(0.6, 2.6), stop)
 end
