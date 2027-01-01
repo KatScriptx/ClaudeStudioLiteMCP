@@ -32,8 +32,8 @@ i=t.index('				note = "Rebirth complete!"'); a='				note = "Not enough cash yet.
 one('				note = nextCage.name .. " Trap unlocked!"\n','				note = nextCage.name .. " Trap unlocked!"\n				sfx(player, "upgrade")\n')
 one('				note = nextCage and "Not enough cash yet." or "You have the best trap."\n','				note = nextCage and "Not enough cash yet." or "You have the best trap."\n				sfx(player, "no")\n')
 # wider lobby, bigger pens
-one("local PEN_X = {-52.5, -17.5, 17.5, 52.5}", "local PEN_X = {-66, -22, 22, 66}")
-one("(n % 4 - 1.5) * 7.6, TOP, -91 + math.floor(n / 4) * 7)", "(n % 4 - 1.5) * 9.8, TOP, -90.5 + math.floor(n / 4) * 7.2)")
-one("(n % 3 - 1) * 9, TOP, -88 + math.floor(n / 3) * 8)", "(n % 3 - 1) * 12, TOP, -89 + math.floor(n / 3) * 8.7)")
-one("root.CFrame = CFrame.new(x, TOP + 5, -52)", "root.CFrame = CFrame.new(x, TOP + 5, -50)")
+one("local PEN_X = {-52.5, -17.5, 17.5, 52.5}", "local PEN_X = {-93, -31, 31, 93}")
+one("(n % 4 - 1.5) * 7.6, TOP, -91 + math.floor(n / 4) * 7)", "(n % 4 - 1.5) * 11.8, TOP, -109 + math.floor(n / 4) * 9)")
+one("(n % 3 - 1) * 9, TOP, -88 + math.floor(n / 3) * 8)", "(n % 3 - 1) * 14.5, TOP, -107.5 + math.floor(n / 3) * 10.8)")
+one("root.CFrame = CFrame.new(x, TOP + 5, -52)", "root.CFrame = CFrame.new(x, TOP + 5, -60)")
 open('TrapServer.luau','w').write(t)
