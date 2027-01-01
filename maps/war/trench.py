@@ -147,15 +147,13 @@ def trench(side, z, front, exits, dug, sniper, ladders):
         cut = [(c, h + .25) for c, h in gapsF]
         for v0, v1 in ((W - 2.3, W - 1.15), (W - 1.15, W)):
             for a, b in pieces(s, (v0 + v1) / 2, cut): solid("Step", (b - a, S - F, v1 - v0), s.P((a + b) / 2, (v0 + v1) / 2, (S + F) / 2), frame)
-        for k in range(5):
-            v0 = W - 2.3 - 3.9 * (1 - k / 5); v1 = v0 + .78; h0, h1 = (S - F) * k / 5, (S - F) * (k + 1) / 5
-            for a, b in pieces(s, (v0 + v1) / 2, cut):
-                if k: solid("StepRamp", (b - a, h0, .78), s.P((a + b) / 2, (v0 + v1) / 2, F + h0 / 2), frame)
-                solid("StepRamp", (b - a, h1 - h0, .78), s.P((a + b) / 2, (v0 + v1) / 2, F + (h0 + h1) / 2), (UP.cross(s.n), UP, s.n), Wedge=True)
+        for k in range(1, 4):
+            v1 = W - 2.3 - .9 * (3 - k); v0 = v1 - .9; h = (S - F) * k / 4
+            for a, b in pieces(s, (v0 + v1) / 2, cut): solid("StepRamp", (b - a, h, .9), s.P((a + b) / 2, (v0 + v1) / 2, F + h / 2), frame)
         for a, b in pieces(s, W - 1.2, [(c, h + .25) for c, h in gapsF]):
             n = max(1, round((b - a) / 5))
             for u, k in ((a, 1), (b, -1)):
-                if abs(u) < 4: solid("Crate", (1.0, 2.5, 2.1), s.P(u + k * .5, -.35, F + 1.25), frame, Crate=True)
+                if abs(u) < 4: solid("Crate", (1.0, 2.5, 2.1), s.P(u + k * .5, .85, F + 1.25), frame, Crate=True)
             for k in range(n):
                 c, d = a + (b - a) * k / n, a + (b - a) * (k + 1) / n; g = chunk(side, s.P((c + d) / 2, 0, 0).x); m = (c + d) / 2
                 for j in range(3): box(g, rng.choice(("wood", "woodL")), s.P(m, W - .45 - j * .77, S - .09 + rng.uniform(-.02, .02)), frame, (d - c - .04, .2, .72), .006)
@@ -210,7 +208,7 @@ ramps = []
 def exit_ramp(s, side):
     g = chunk(side, s.P(0, 0, 0).x); fr = (s.t, UP, s.n); ramps.append((s, side))
     d = (s.n * RUN - UP * F).normalized(); L = hypot(RUN, F); up = s.t.cross(d); up = up if up.y > 0 else -up
-    solid("Ramp", (2 * GAP + .6, -F, RUN), s.P(0, W + RUN / 2, F / 2), (UP.cross(s.n), UP, s.n), Wedge=True)
+    for i in range(11): h = -F * (i + 1) / 11; solid("Ramp", (2 * GAP + .6, h, RUN / 11), s.P(0, W + RUN * (i + .5) / 11, F + h / 2), fr)
     for i in range(11): box(g, rng.choice(("wood", "woodD", "woodL")), s.P(rng.uniform(-.1, .1), W + RUN * (i + .5) / 11, F * (1 - (i + .5) / 11)) + up * .08, (s.t, up, d), (3.1, .14, .62), .03)
     for k in (-1, 1):
         q = [s.P(k * (GAP + .03), W, F), s.P(k * (GAP + .03), W + RUN + .2, .05), s.P(k * (GAP + .03), W, .1)]
