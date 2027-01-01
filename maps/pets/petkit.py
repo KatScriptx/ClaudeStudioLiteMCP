@@ -23,7 +23,7 @@ class Pet:
             s.b(WHITE, x * k + .12, y + h * .22, z - .08, w * .36, h * .26, .1, stud=False); s.b(WHITE, x * k - .22, y - h * .22, z - .1, w * .15, h * .13, .1, stud=False)
             if lid: s.b(lid, x * k, y + h * .42, z - .1, w + .14, h * .34, .22, stud=False)
     def blush(s, x, y, z, w=.38): s.b(BLUSH, x, y, z, w, .3, .1, sym=True, stud=False)
-    def build(s, off=(0, 0, 0)):
+    def build(s, off=(0, 0, 0), line=0):
         mesh = {}
         R = lambda v: (-v[0], v[2], v[1])                     # Roblox to Blender
         for i, (g, c, p, size, rot, piv, stud) in enumerate(s.boxes):
@@ -38,8 +38,12 @@ class Pet:
                         vs.append(R(V((m @ l)) + V(off))); uv.append((l[a] + .5, l[b] + .5) if ax != 0 else (l[b] + .5, l[a] + .5))
                     n = (quad[1] - quad[0]).cross(quad[2] - quad[0]); up = n[ax] * sg > 0
                     fs.append((b0, b0 + 3, b0 + 2, b0 + 1) if not up else (b0, b0 + 1, b0 + 2, b0 + 3))
+                    if line and stud:                          # the black outline: the same box a bit bigger and inside out, so only its back shows
+                        lv, lf, lu = mesh.setdefault((g, (0, 0, 0), "line"), ([], [], [])); b1 = len(lv)
+                        for l in quad: lv.append(R(m @ (l + V([(1 if l[k] > p[k] else -1) * line for k in range(3)])) + V(off))); lu.append((0, 0))
+                        lf.append((b1, b1 + 1, b1 + 2, b1 + 3) if not up else (b1, b1 + 3, b1 + 2, b1 + 1))
         for (g, c, stud), (vs, fs, uv) in mesh.items():
             # mirroring x turns the faces round once
             me = bpy.data.meshes.new("m"); me.from_pydata(vs, [], [f for f in fs]); lay = me.uv_layers.new(name="UVMap")
             for lp in me.loops: lay.data[lp.index].uv = uv[lp.vertex_index]
-            n = "%s_%s%d_%d_%d" % (g, "stud_" if stud else "", *c); me.name = n; o = bpy.data.objects.new(n, me); o["pet"] = s.name; bpy.context.scene.collection.objects.link(o)
+            n = "%s_%s%d_%d_%d" % (g, "line_" if stud == "line" else "stud_" if stud else "", *c); me.name = n; o = bpy.data.objects.new(n, me); o["pet"] = s.name; bpy.context.scene.collection.objects.link(o)
