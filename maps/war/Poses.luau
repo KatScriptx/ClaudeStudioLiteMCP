@@ -20,6 +20,8 @@ local function add(c)
 		e.sound.SoundId, e.sound.PlaybackSpeed, e.sound.RollOffMinDistance, e.sound.RollOffMaxDistance = d[1], d[3], 12, 110
 		e.sound.Parent = root
 	end
+	local glow = c:FindFirstChild("FaceLight")
+	e.glow = glow and glow:FindFirstChildOfClass("PointLight")
 	for _, d in c:GetChildren() do if d.Name == "MouthShut" then table.insert(e.shut, d) elseif d.Name == "MouthOpen" then table.insert(e.open, d) end end
 	human.HealthChanged:Connect(function(h) if h < e.before - 5 then e.hitAt, e.s.side = os.clock(), math.random() < 0.5 and -1 or 1 end e.before = h end)
 	list[c] = e
@@ -68,6 +70,7 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 		local shout = charging == 1 or (e.yell and now - e.yell < 1.2)
 		if shout ~= e.shout then
 			e.shout = shout
+			if e.glow then e.glow.Enabled = shout end
 			for _, p in e.shut do p.Transparency = shout and 1 or 0 end
 			for _, p in e.open do p.Transparency = shout and 0 or 1 end
 		end

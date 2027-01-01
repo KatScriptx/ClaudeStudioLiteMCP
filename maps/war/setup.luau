@@ -61,7 +61,7 @@ local function soldier(name, coat, coat2, angry)
 	if angry then
 		-- deep eyes under slanted brows, a scowl, dirt. The open mouth shows when he charges
 		local D, W, INK = Color3.fromRGB(88, 54, 40), Color3.fromRGB(236, 230, 214), Color3.fromRGB(20, 14, 12)
-		local function f(n, w, h, x, y, z, turnBy, color, hide) local p = gear(n, head, Vector3.new(w, h, 0.05), CFrame.new(x, y, -0.6 - z) * CFrame.Angles(0, 0, math.rad(turnBy)), color, SM, "Head") if hide then p.Transparency = 1 end return p end
+		local function f(n, w, h, x, y, z, turnBy, color, hide) local p = gear(n, head, Vector3.new(w, h, 0.05), CFrame.new(x, y, -0.6 - z) * CFrame.Angles(0, 0, math.rad(turnBy)), color, SM, "Head") if hide then p.Transparency = 1 end if color == W then p.Material, p.Color = Enum.Material.Neon, Color3.fromRGB(150, 146, 132) end return p end
 		for _, k in {-1, 1} do
 			f("Face", 0.33, 0.25, 0.235 * k, 0.08, 0, 0, D)
 			f("Face", 0.25, 0.12, 0.235 * k, 0.055, 0.012, 9 * k, W)
@@ -72,6 +72,10 @@ local function soldier(name, coat, coat2, angry)
 			f("MouthShut", 0.21, 0.055, 0.09 * k, -0.3, 0.01, -22 * k, INK)
 		end
 		f("Face", 0.3, 0.07, -0.3, -0.12, 0, -12, D)
+		-- a faint light on his face while he charges, so you see it in the dark
+		local glow = gear("FaceLight", head, Vector3.new(0.1, 0.1, 0.1), CFrame.new(0, -0.5, -1.7), D, SM, "Head")
+		glow.Transparency = 1 glow.CanQuery = false
+		new("PointLight", {Color = Color3.fromRGB(255, 214, 180), Range = 4.5, Brightness = 1.1, Shadows = false, Enabled = false}, glow)
 		f("MouthOpen", 0.42, 0.34, 0, -0.29, 0.01, 0, INK, true)
 		f("MouthOpen", 0.36, 0.07, 0, -0.165, 0.02, 0, W, true)
 		f("MouthOpen", 0.3, 0.06, 0, -0.42, 0.02, 0, W, true)

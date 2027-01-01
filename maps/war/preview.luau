@@ -11,7 +11,7 @@ local function put(i, x, z, turn, set)
 	local t, j = m.Torso, {}
 	j.R, j.N, j.RS, j.LS, j.RH, j.LH, j.G = m.HumanoidRootPart.RootJoint, t.Neck, t["Right Shoulder"], t["Left Shoulder"], t["Right Hip"], t["Left Hip"], m.Rifle.Receiver.RifleJoint
 	for k, cf in Pose.solve(s) do j[k].C0 = j[k].C0 * cf end
-	if set.charge then for _, p in m:GetChildren() do if p.Name == "MouthShut" then p.Transparency = 1 elseif p.Name == "MouthOpen" then p.Transparency = 0 end end end
+	if set.charge then m.FaceLight.PointLight.Enabled = true for _, p in m:GetChildren() do if p.Name == "MouthShut" then p.Transparency = 1 elseif p.Name == "MouthOpen" then p.Transparency = 0 end end end
 	m.Parent = workspace
 end
 for _, c in workspace:GetChildren() do if c.Name:sub(1, 8) == "LookTest" then c:Destroy() end end
