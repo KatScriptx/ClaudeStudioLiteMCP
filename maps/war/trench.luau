@@ -44,6 +44,8 @@ for _, s in D.solids do
 	local p = new(more.Truss and "TrussPart" or more.Wedge and "WedgePart" or "Part", {Name = name, Size = size, CFrame = CFrame.fromMatrix(at, x, y, x:Cross(y)), Anchored = true, Transparency = 1, CastShadow = false, CanTouch = false}, walls)
 	p.Material = (name == "Floor" or name == "Ramp" or name == "RampWall") and M.Mud or (name == "Bags" or name == "Nest" or name == "Cover") and M.Fabric or M.Wood
 	if more.Mud then p:SetAttribute("Mud", true) end
+	-- dark earth behind the boards of the way up
+	if name == "RampWall" then new("Part", {Name = "Earth", Size = Vector3.new(0.3, size.Y - 0.2, size.Z), CFrame = p.CFrame * CFrame.new(0, -0.1, 0), Color = Color3.fromRGB(70, 62, 54), Material = M.Mud, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false}, looks) end
 	if more.Cover then p:SetAttribute("Cover", true) end
 	if more.Wire or more.Edge or more.Truss then p.CanQuery = false end
 end
