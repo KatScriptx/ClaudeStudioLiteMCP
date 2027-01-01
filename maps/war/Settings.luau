@@ -10,7 +10,7 @@ return {
 	Kick = 3.1, AimKick = 2.2, -- how far the view jumps up, in degrees
 	AimTime = 0.24, FieldOfView = 75, AimFieldOfView = 44,
 	-- you
-	Heal = 18, HealAfter = 6, -- health per second, and how long nobody may hit you first
+	Heal = 12, HealAfter = 8, -- health per second, and how long nobody may hit you first
 	Scare = 1.6, -- how shaky your aim gets when a bullet passes close
 	-- the enemy. Skill: 0.7 is easy, 1 is normal, 1.4 is scary good
 	Enemy = {
