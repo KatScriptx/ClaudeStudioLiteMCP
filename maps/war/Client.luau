@@ -388,7 +388,7 @@ task.spawn(function()
 	cloud.Anchored, cloud.CanCollide, cloud.CanQuery, cloud.CanTouch, cloud.Transparency, cloud.Size, cloud.CastShadow = true, false, false, false, 1, Vector3.new(46, 1, 46), false
 	local r = Instance.new("ParticleEmitter")
 	r.Texture, r.Color, r.LightInfluence, r.LightEmission = "rbxasset://textures/particles/sparkles_main.dds", ColorSequence.new(Color3.fromRGB(176, 190, 205)), 0.4, 0.1
-	r.Orientation = Enum.ParticleOrientation.VelocityParallel
+	r.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
 	r.EmissionDirection, r.Speed, r.Lifetime, r.Rate, r.SpreadAngle = Enum.NormalId.Bottom, NumberRange.new(62, 74), NumberRange.new(0.42, 0.5), S.Rain, Vector2.new(3, 3)
 	r.Size, r.Squash = NumberSequence.new(0.34), NumberSequence.new(3)
 	r.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.55), NumberSequenceKeypoint.new(1, 0.6)})
