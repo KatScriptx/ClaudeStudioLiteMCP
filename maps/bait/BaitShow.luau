@@ -93,7 +93,6 @@ local function beam(at, color)
 	end
 end
 
-local HIDDEN = 0.99 -- with 1 or Visible = false a picture only starts loading when it has to be shown, and then it is empty at first
 -- the wheel above the bait. It is drawn on the screen, because 3D pictures stay empty in a BillboardGui
 local screen = make("ScreenGui", {Name = "BaitWheels", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
 local function makeWheel(at, bait)
@@ -109,37 +108,33 @@ local function makeWheel(at, bait)
 	local moving = Run.RenderStepped:Connect(follow)
 	local box = make("Frame", {BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92)}, gui)
 	local scale = make("UIScale", {Scale = 0.02}, box)
-	local tile = make("Frame", {BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.8)}, box)
-	make("UICorner", {CornerRadius = UDim.new(0.08, 0)}, tile)
-	make("UIStroke", {Thickness = 4, Color = INK}, tile)
-	local paint = make("UIGradient", {Rotation = 90}, tile)
 	local text = make("TextLabel", {BackgroundTransparency = 1, Position = UDim2.fromScale(-0.2, 0.83), Size = UDim2.fromScale(1.4, 0.17), Font = Enum.Font.FredokaOne, TextScaled = true, TextColor3 = Color3.fromRGB(245, 245, 245), Text = ""}, box)
 	make("UIStroke", {Thickness = 3, Color = INK}, text)
-	local list = {}
+	-- every pet has its own card in one stack, and the one to show goes on top. A picture that was hidden is empty for a moment
+	local list, above = {}, 2
+	local function card(pet, shown)
+		local look = LOOK[pet[3] or 7]
+		local tile = make("Frame", {BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.8), ClipsDescendants = true}, box)
+		make("UICorner", {CornerRadius = UDim.new(0.08, 0)}, tile)
+		make("UIStroke", {Thickness = 4, Color = INK}, tile)
+		make("UIGradient", {Rotation = 90, Color = ColorSequence.new(hex(look[1]), hex(look[2]))}, tile)
+		PetIcon.add(tile, pet[1], shown, UDim2.fromScale(1.2, 1.2), UDim2.fromScale(-0.1, -0.1))
+		return tile
+	end
 	local function add(pet, secret)
-		local e = {name = pet[1], tier = pet[3], secret = secret}
-		local function picture(shown)
-			if PetIcon.add(tile, pet[1], shown, UDim2.fromScale(1.16, 1.16), UDim2.fromScale(-0.08, -0.08)) then
-				local icon = tile.Icon
-				icon.Name, icon.ImageTransparency = "Pet", HIDDEN
-				return icon
-			end
-		end
-		e.icon = picture(not secret)
-		if secret then e.real = picture(true) end
+		local e = {name = pet[1], secret = secret}
+		if secret then e.real = card(pet, true) end
+		e.card = card(pet, not secret)
 		table.insert(list, e)
 	end
 	for _, pet in ipairs(bait.Pets) do add(pet) end
 	add(bait.Secret, true)
 	local wheel = {list = list}
 	function wheel.show(i, final)
-		for k, e in ipairs(list) do
-			if e.icon then e.icon.ImageTransparency = k == i and not (final and e.real) and 0 or HIDDEN end
-			if e.real then e.real.ImageTransparency = k == i and final and 0 or HIDDEN end
-		end
 		local e = list[i]
-		local look = LOOK[e.tier]
-		paint.Color = ColorSequence.new(hex(look[1]), hex(look[2]))
+		above += 1
+		local top = final and e.real or e.card
+		top.ZIndex = above
 		text.Text = e.secret and not final and "???" or e.name
 		scale.Scale = final and 1.35 or 1.1
 		tween(scale, final and 0.45 or 0.12, {Scale = final and 1.15 or 1}, final and Enum.EasingStyle.Back or nil)
