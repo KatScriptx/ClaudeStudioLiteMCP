@@ -145,10 +145,15 @@ local function choose(e, around)
 		local away = s.at - danger * FLAT
 		local d = away.Magnitude
 		if d < 20 or d > 150 or s.part == e.lastCover then continue end
+		-- never past you, and not through the space right in front of you
+		local road = s.at - me
+		local k = math.clamp((danger * FLAT - me):Dot(road) / math.max(road:Dot(road), 0.01), 0, 1)
+		local pass = (me + road * k - danger * FLAT).Magnitude
+		if pass < 15 and pass < (me - danger * FLAT).Magnitude - 2 then continue end
 		local taken = false
 		for _, o in list do if o ~= e and o.cover == s then taken = true end end
 		if taken or not hides(s, danger) then continue end -- he would be seen there
-		local score = -(s.at - me).Magnitude * 0.7 - math.abs(d - (around and 34 or 48)) * 0.5 + rng:NextNumber(0, 14)
+		local score = -(s.at - me).Magnitude * (around and 0.7 or 1.1) - math.abs(d - (around and 34 or 48)) * 0.5 + rng:NextNumber(0, 14)
 		if open(head, s.at + Vector3.new(0, 4.6, 0)) then score += 30 end
 		if around then score += math.deg(math.acos(math.clamp(away.Unit:Dot(line), -1, 1))) * 0.9 end
 		if score > bestScore then best, bestScore = s, score end
@@ -241,13 +246,14 @@ local function peek(e, s)
 end
 
 -- Yells and runs straight at you with the bayonet. Shooting him twice, or once in the head, stops him
-local function charge(e)
+local function charge(e, quick)
+	e.model:SetAttribute("Doing", "charge")
 	e.chargedAt = os.clock()
 	aim(e, false)
 	stance(e, "Stand")
 	e.face = e.spot
 	War.Noise:FireAllClients("yell", e.model)
-	if pause(e, 0.55) then return end
+	if pause(e, quick and 0.15 or 0.55) then return end
 	e.face = nil
 	local function run(goal, free)
 		local way = (goal - e.root.Position) * FLAT
@@ -335,39 +341,105 @@ local function search(e)
 	e.face = nil
 	if os.clock() - e.seenAt > 8 then e.aware, e.streak, e.notice = false, 0, 0 end
 end
-local function fight(e)
-	if wantsCharge(e) then charge(e) if not alive(e) then return end end
-	local camping = os.clock() - e.spotSince > E.Patience
-	-- seen in the open and close: a fast shot before he runs
-	if e.sees and (e.spot - e.root.Position).Magnitude < 45 and os.clock() - e.shotAt > S.BoltTime and e.ammo > 0 and rng:NextNumber() < 0.6 then
-		peek(e)
-		if not alive(e) then return end
+local function far(e) return ((e.spot - e.root.Position) * FLAT).Magnitude end
+local function ready(e) return e.ammo > 0 and os.clock() - e.shotAt > S.BoltTime end
+-- You are in the open and he has a bullet: he stops, aims and shoots, and keeps shooting. Sidesteps while he works the bolt
+local function duel(e)
+	e.model:SetAttribute("Doing", "duel")
+	local scare = e.scares
+	local function scared() return e.scares ~= scare end
+	local low = far(e) > 32 and rng:NextNumber() < 0.35
+	aim(e, true)
+	stance(e, low and "Crouch" or "Stand")
+	local what = "done"
+	while alive(e) do
+		e.face = e.spot
+		local lost
+		local t = between(E.AimTime) / E.Skill * math.clamp(far(e) / 40, 0.55, 1) * (e.streak > 0 and 0.8 or 1)
+		pause(e, t, function()
+			e.face = e.spot
+			if e.sees then lost = nil else lost = lost or os.clock() end
+			if scared() then what = "scared" elseif lost and os.clock() - lost > 0.8 then what = "lost" elseif far(e) < 8 and os.clock() - e.chargedAt > 3 then what = "close" end
+			return what ~= "done"
+		end)
+		if what ~= "done" or not alive(e) then break end
+		if not e.sees then what = "lost" break end
+		fire(e)
+		if e.ammo < 1 then what = "empty" break end
+		if rng:NextNumber() < (e.clear and 0.15 or 0.5) then break end -- now and then another place
+		local away = (e.root.Position - e.spot) * FLAT
+		if away.Magnitude > 1 then
+			local to = e.root.Position + away.Unit:Cross(Vector3.yAxis) * rng:NextNumber(2, 5) * (rng:NextNumber() < 0.5 and -1 or 1) + away.Unit * rng:NextNumber(-2, 1)
+			if clear(e.root.Position, to) then go(e, to, 6, scared, true, low) end
+		end
+		e.face = e.spot
+		if pause(e, math.max(0.1, e.shotAt + S.BoltTime + 0.1 - os.clock()), scared) then what = "scared" break end
 	end
+	aim(e, false)
+	return what
+end
+local function fight(e)
+	local now, d = os.clock(), far(e)
+	local hurt = e.human.Health < 50
+	if e.sees then
+		if d < 14 then
+			-- face to face: bayonet or a fast shot, and never turning his back
+			if now - e.chargedAt > 3 and (not ready(e) or d < 8 or rng:NextNumber() < 0.5) then charge(e, true)
+			elseif ready(e) then duel(e)
+			else
+				e.model:SetAttribute("Doing", "back off")
+				local away = (e.root.Position - e.spot) * FLAT
+				local to = e.root.Position + (away.Magnitude > 0.5 and away.Unit or Vector3.zAxis) * 6
+				if clear(e.root.Position, to) then go(e, to, 8, nil, true) else pause(e, 0.2) end
+				if e.ammo < 1 and alive(e) then War.Noise:FireAllClients("clip", e.model) pause(e, S.ReloadTime) e.ammo = S.Magazine end
+			end
+			return
+		end
+		if wantsCharge(e) then charge(e) return end
+		if ready(e) and e.clear and now > e.coverUntil and now - e.scaredAt > 1.1 and (d < 60 or rng:NextNumber() < 0.6) and (not hurt or rng:NextNumber() < 0.35) then
+			local what = duel(e)
+			if not alive(e) then return end
+			if what == "lost" and not hurt and rng:NextNumber() < 0.6 then e.model:SetAttribute("Doing", "hunt") search(e) return end
+			if what ~= "close" then e.coverUntil = os.clock() + (what == "done" and 1.5 or 3) end
+			return
+		end
+	elseif wantsCharge(e) then charge(e) return end
+	-- on the way to cover: when you stand there wide open, he stops and shoots instead of running by
+	local function tempted()
+		if not e.sees then return false end
+		if far(e) < 14 then return true end
+		return e.clear and far(e) < 60 and ready(e) and os.clock() > e.coverUntil and os.clock() - e.scaredAt > 1.1 and e.human.Health >= 50
+	end
+	e.model:SetAttribute("Doing", "cover")
+	aim(e, false)
+	local camping = os.clock() - e.spotSince > E.Patience
 	local s = choose(e, camping)
 	if s then
 		e.cover, e.lastCover = s, s.part
 		if camping then e.spotSince = os.clock() end
 		-- on a long way he may stop low for a look at you, and then run on
-		local far = (s.at - e.root.Position * FLAT).Magnitude
-		local look = far > 30 and rng:NextNumber() < 0.45 and os.clock() + rng:NextNumber(0.7, 1.4)
+		local long = (s.at - e.root.Position * FLAT).Magnitude
+		local look = long > 30 and rng:NextNumber() < 0.45 and os.clock() + rng:NextNumber(0.7, 1.4)
 		-- you moved, and now he would sit on your side of the wall: he changes his mind while he runs
 		local wrong = false
 		local function bad() if not wrong and not hides(s, e.spot) then wrong = true end return wrong end
-		local there = go(e, s.at, E.Run, function() return bad() or (look and os.clock() > look) end)
-		if wrong then e.lastCover = nil return end
+		local there = go(e, s.at, E.Run, function() return bad() or tempted() or (look and os.clock() > look) end)
+		if wrong or (not there and tempted()) then e.lastCover = nil return end
 		if look and not there and alive(e) then
 			stance(e, "Crouch")
 			e.face = e.spot
 			pause(e, rng:NextNumber(0.35, 0.9), function() return os.clock() - e.scaredAt < 0.2 end)
-			there = go(e, s.at, E.Run, bad)
-			if wrong then e.lastCover = nil return end
+			there = go(e, s.at, E.Run, function() return bad() or tempted() end)
+			if wrong or (not there and tempted()) then e.lastCover = nil return end
 		end
 		if not there then pause(e, 0.2) return end
 		stance(e, "Crouch")
 		e.face = e.spot
 	else
+		-- no good wall around: low for a moment, then he fights right here
 		stance(e, "Crouch")
 		e.lastCover = nil
+		if e.sees and e.ammo > 0 then e.face, e.coverUntil = e.spot, 0 pause(e, rng:NextNumber(0.25, 0.6)) return end
 	end
 	local blind = 0
 	for _ = 1, rng:NextInteger(2, 4) do
@@ -382,7 +454,7 @@ local function fight(e)
 		-- you came around his wall: no more hiding there
 		local found = pause(e, math.max(wait, e.shotAt + S.BoltTime + 0.1 - os.clock()), function() return s and e.sees and not hides(s, e.spot) end)
 		if not alive(e) then return end
-		if found then e.lastCover = nil peek(e) return end
+		if found then e.lastCover = nil return end
 		-- along the wall to another place, so you never know where he comes up
 		if s and rng:NextNumber() < 0.6 then
 			local w = s.part.Size.X / 2 - 0.8
@@ -390,7 +462,7 @@ local function fight(e)
 			e.face = e.spot
 			if not alive(e) then return end
 		end
-		if s and e.sees and open(eye(e) - Vector3.new(0, 0.3, 0), e.spot) then peek(e) return end
+		if not s and e.sees then return end -- no wall here: stand up and fight
 		local what = peek(e, s)
 		if what == "shot" and rng:NextNumber() < 0.25 then return end -- shot and gone
 		if what == "nothing" then
@@ -432,7 +504,7 @@ local function spawnOne(n)
 	pcall(function() root:SetNetworkOwner(nil) end)
 	local now = os.clock()
 	local e = {model = m, human = human, root = root, stance = "Stand", aiming = false, aware = false, sees = false, spot = root.Position, seenAt = now, spotSince = now, anchor = root.Position,
-		scares = 0, scaredAt = 0, want = Vector3.zero, pace = 0, vel = Vector3.zero, turn = 0, hip = 0, look = root.Orientation.Y / 180 * math.pi, sent = 99, sentAt = 0, sharp = 0, dip = 1, turnA = 0, glance = 0, glanceAt = 0, seed = rng:NextNumber(0, 500), streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0}
+		scares = 0, scaredAt = 0, want = Vector3.zero, pace = 0, vel = Vector3.zero, turn = 0, hip = 0, look = root.Orientation.Y / 180 * math.pi, sent = 99, sentAt = 0, clear = false, coverUntil = 0, sharp = 0, dip = 1, turnA = 0, glance = 0, glanceAt = 0, seed = rng:NextNumber(0, 500), streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0}
 	table.insert(list, e)
 	local before = 100
 	human.HealthChanged:Connect(function(h)
@@ -466,14 +538,17 @@ task.spawn(function()
 		local now = os.clock()
 		for _, e in list do
 			if not alive(e) then continue end
-			local at, look = eye(e), e.root.CFrame.LookVector
+			local at, look = eye(e), (e.root.CFrame * CFrame.Angles(0, -e.glance, 0)).LookVector -- where the head points
 			local seen, seenD, seenSpot
 			for _, p in Players:GetPlayers() do
 				local r, head, chest, c = body(p)
 				if not r then continue end
 				local way = head - at
 				local d = way.Magnitude
-				if d > E.Sight or (way * FLAT).Unit:Dot(look) < (e.aware and 0.1 or 0.35) then continue end
+				-- close by he hears or feels you, also behind him. Sneaking helps
+				local st = c:GetAttribute("Stance")
+				local near = e.aware and 32 or (st == "Crouch" or st == "Prone") and 7 or (r.AssemblyLinearVelocity * FLAT).Magnitude > 14 and 30 or 16
+				if d > E.Sight or (d > near and (way * FLAT).Unit:Dot(look) < (e.aware and 0.1 or 0.35)) then continue end
 				if open(at, head) or open(at, chest) then
 					if not seenD or d < seenD then seen, seenD, seenSpot = p, d, r.Position end
 				end
@@ -488,6 +563,7 @@ task.spawn(function()
 			if seen and e.aware then
 				if e.target ~= seen or now - e.seenAt > 12 then e.streak = 0 end
 				e.target, e.spot, e.seenAt = seen, seenSpot, now
+				e.clear = open(at, seenSpot - Vector3.new(0, 1, 0)) -- nothing in front of you: wide open
 				if (e.anchor - seenSpot).Magnitude > 14 then e.anchor, e.spotSince = seenSpot, now end
 			end
 			if e.target and not body(e.target) then e.sees = false if now - e.seenAt > 3 then e.aware, e.target, e.streak, e.notice = false, nil, 0, 0 end end
