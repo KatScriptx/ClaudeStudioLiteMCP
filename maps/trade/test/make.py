@@ -2,7 +2,7 @@ t=open('../TrapServer.luau').read()
 def one(a,b):
     global t
     assert t.count(a)==1,(t.count(a),a[:100]); t=t.replace(a,b)
-one('GetDataStore("TrapAPet_1")','GetDataStore("TrapAPet_Test11")')
+one('GetDataStore("TrapAPet_1")','GetDataStore("TrapAPet_Test12")')
 t=t.replace('remote:FireClient(','TESTFIRE(')
 one('local map = workspace:FindFirstChild("TrapMap")','local function TESTFIRE(p, ...) if typeof(p) == "Instance" then remote:FireClient(p, ...) end end\nlocal map = workspace:FindFirstChild("TrapMap")')
 one('send = function(event, player, ...) event:FireClient(player, ...) end','send = function(event, player, ...) if typeof(player) == "Instance" then event:FireClient(player, ...) end end')
@@ -25,7 +25,7 @@ one('	if action:sub(1, 5) == "test:" then\n','''	if action == "T" then
 		task.wait(4)
 		trade.act(player, "accept", -5)
 		ok("trade open", d.trade ~= nil and d.trade == b.trade)
-		task.wait(1)
+		task.wait(14)
 		trade.act(player, "add", d.pets[1].id) trade.act(player, "add", d.pets[2].id) trade.act(player, "add", d.pets[3].id)
 		local m, o = state()
 		task.wait(4) ok("2 pets is the most", #m.pets == 2)
@@ -99,3 +99,13 @@ one('	if action:sub(1, 5) == "test:" then\n','''	if action == "T" then
 	elseif action:sub(1, 5) == "test:" then
 ''')
 open('TrapServer_test.luau','w').write(t)
+
+t=open('../TradeHub.luau').read()
+t+="""
+task.spawn(function()
+	while not state.trade do task.wait(0.1) end
+	task.wait(0.5) pick("pets") task.wait(5)
+	closePicker() pick("baits") task.wait(1) send("bait", "apple", 2) task.wait(5) closePicker()
+end)
+"""
+open('TradeHub_test.luau','w').write(t)

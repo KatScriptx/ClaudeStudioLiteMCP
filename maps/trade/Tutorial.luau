@@ -5,7 +5,7 @@ local remote = RS:WaitForChild("TrapEvent")
 local INK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
 local TEXT = {
 	go = "Follow the arrow to a pet!", set = "Tap SET TRAP!", drop = "Wait until it runs under the trap...", now = "NOW! Tap DROP!",
-	run = "RUN home! The guardian is awake!", calm = "Tap CALM IT!", done = "It earns cash in your pen! Open your free crate: Shop",
+	run = "RUN home! The guardian is awake!", calm = "Tap CALM IT!", done = "It earns cash now! Tap FREE! for a crate",
 }
 local COLOR = {now = {"C9FF92", "2FB21F"}, run = {"FF8A6B", "D8321F"}, calm = {"FF8A6B", "D8321F"}, done = {"C9FF92", "2FB21F"}}
 
@@ -53,7 +53,7 @@ remote.OnClientEvent:Connect(function(kind, data)
 	if not gui then build() end
 	local step = now.step == "drop" and now.now and "now" or now.step
 	local str = TEXT[step]
-	if step == "done" and data.crates and (data.crates.wood or 0) < 1 then str = "It earns cash in your pen! Now catch more" end
+	if step == "done" and data.daily ~= 0 then str = "It earns cash now! Go catch more" end
 	label.Text = str
 	local c = COLOR[step] or {"7FD8FF", "1C6FDC"}
 	grad.Color = ColorSequence.new(Color3.fromHex(c[1]), Color3.fromHex(c[2]))
