@@ -110,7 +110,11 @@ local function go(e, goal, speed, stop, watch, low)
 	local arrived = false
 	while alive(e) do
 		local at = e.root.Position
-		while index < #points and ((points[index] - at) * FLAT).Magnitude < 3 do index += 1 end
+		-- on to the next point of the route: early when the way there is free, so he takes the corner in a curve
+		while index < #points do
+			local d = ((points[index] - at) * FLAT).Magnitude
+			if d < 1.1 or (d < 3 and clear(at, points[index + 1])) then index += 1 else break end
+		end
 		local left, from = 0, at
 		for i = index, #points do left += ((points[i] - from) * FLAT).Magnitude from = points[i] end
 		if left < 0.9 then arrived = true break end
@@ -124,6 +128,7 @@ local function go(e, goal, speed, stop, watch, low)
 		local reach = math.min(left, speed > 10 and 6.5 or 3.5)
 		local aimAt = ahead(points, at, index, reach)
 		while reach > 1.5 and not clear(at, aimAt) do reach *= 0.55 aimAt = ahead(points, at, index, reach) end
+		if reach <= 1.5 and index < #points and not clear(at, aimAt) then aimAt = points[index] end
 		local way = (aimAt - at) * FLAT
 		way = way.Magnitude > 0.05 and way.Unit or e.want
 		-- nobody runs in a straight line
@@ -353,7 +358,10 @@ local function charge(e, quick)
 				local ok = pcall(p.ComputeAsync, p, e.root.Position, to)
 				path, step = ok and p.Status == Enum.PathStatus.Success and p:GetWaypoints() or {}, 2
 			end
-			while path[step] and ((path[step].Position - e.root.Position) * FLAT).Magnitude < 2 do step += 1 end
+			while path[step] do
+				local away = ((path[step].Position - e.root.Position) * FLAT).Magnitude
+				if away < 1.1 or (away < 3 and path[step + 1] and clear(e.root.Position, path[step + 1].Position)) then step += 1 else break end
+			end
 			if not path[step] then break end
 			run(path[step].Position, 0)
 		end
