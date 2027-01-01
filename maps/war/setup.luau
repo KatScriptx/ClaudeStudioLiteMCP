@@ -4,7 +4,7 @@ local RS, SS, SP = game.ReplicatedStorage, game.ServerScriptService, game.Starte
 local function new(class, props, parent) local o = Instance.new(class) for k, v in props do o[k] = v end o.Parent = parent return o end
 local function clear(parent, name) local o = parent:FindFirstChild(name) if o then o:Destroy() end end
 local code = {}
-for _, f in {"Settings", "Rifle", "Server", "Poses", "Client", "Enemies", "Health"} do
+for _, f in {"Settings", "Rifle", "Server", "Poses", "Pose", "Client", "Enemies", "Health"} do
 	code[f] = get(base .. f .. ".luau")
 	assert(#code[f] > 500 and loadstring(code[f]), "bad " .. f)
 end
@@ -12,7 +12,7 @@ end
 clear(RS, "War")
 local War = new("Folder", {Name = "War"}, RS)
 for _, n in {"Shoot", "Shown", "Hit", "Act", "Hurt", "Noise"} do new("RemoteEvent", {Name = n}, War) end
-for _, n in {"Settings", "Rifle"} do new("ModuleScript", {Name = n, Source = code[n]}, War) end
+for _, n in {"Settings", "Rifle", "Pose"} do new("ModuleScript", {Name = n, Source = code[n]}, War) end
 clear(SS, "WarServer") new("Script", {Name = "WarServer", Source = code.Server}, SS)
 clear(SS, "WarEnemies") new("Script", {Name = "WarEnemies", Source = code.Enemies}, SS)
 local SCS = SP.StarterCharacterScripts
@@ -26,7 +26,7 @@ SP.CameraMode = Enum.CameraMode.LockFirstPerson
 -- the classic blocky R6 soldier
 local COAT, COAT2, SKIN, LEATHER, STEEL = Color3.fromRGB(84, 92, 78), Color3.fromRGB(70, 77, 66), Color3.fromRGB(234, 192, 134), Color3.fromRGB(92, 60, 40), Color3.fromRGB(78, 84, 82)
 local F, SM = Enum.Material.Fabric, Enum.Material.SmoothPlastic
-local function soldier(name, coat, coat2)
+local function soldier(name, coat, coat2, angry)
 	local m = Instance.new("Model") m.Name = name
 	local function limb(n, size, at, color, mat)
 		return new("Part", {Name = n, Size = size, CFrame = CFrame.new(at), Color = color, Material = mat or F, TopSurface = "Smooth", BottomSurface = "Smooth"}, m)
@@ -58,9 +58,26 @@ local function soldier(name, coat, coat2)
 		return p
 	end
 	local turn = CFrame.Angles(0, 0, math.rad(90))
-	for _, f in {{-0.2, 0.1, 0.1, 0.2}, {0.2, 0.1, 0.1, 0.2}, {0, -0.24, 0.3, 0.05}} do
+	if angry then
+		-- deep eyes under slanted brows, a scowl, dirt. The open mouth shows when he charges
+		local D, W, INK = Color3.fromRGB(88, 54, 40), Color3.fromRGB(236, 230, 214), Color3.fromRGB(20, 14, 12)
+		local function f(n, w, h, x, y, z, turnBy, color, hide) local p = gear(n, head, Vector3.new(w, h, 0.05), CFrame.new(x, y, -0.6 - z) * CFrame.Angles(0, 0, math.rad(turnBy)), color, SM, "Head") if hide then p.Transparency = 1 end return p end
+		for _, k in {-1, 1} do
+			f("Face", 0.33, 0.25, 0.235 * k, 0.08, 0, 0, D)
+			f("Face", 0.25, 0.12, 0.235 * k, 0.055, 0.012, 9 * k, W)
+			f("Face", 0.08, 0.12, 0.2 * k, 0.055, 0.02, 0, INK)
+			f("Face", 0.4, 0.11, 0.235 * k, 0.165, 0.03, 24 * k, INK)
+			f("Face", 0.06, 0.2, 0.06 * k, 0.15, 0.01, -14 * k, D)
+			f("Face", 0.05, 0.24, 0.36 * k, -0.2, 0, 24 * k, D)
+			f("MouthShut", 0.21, 0.055, 0.09 * k, -0.3, 0.01, -22 * k, INK)
+		end
+		f("Face", 0.3, 0.07, -0.3, -0.12, 0, -12, D)
+		f("MouthOpen", 0.42, 0.34, 0, -0.29, 0.01, 0, INK, true)
+		f("MouthOpen", 0.36, 0.07, 0, -0.165, 0.02, 0, W, true)
+		f("MouthOpen", 0.3, 0.06, 0, -0.42, 0.02, 0, W, true)
+	else for _, f in {{-0.2, 0.1, 0.1, 0.2}, {0.2, 0.1, 0.1, 0.2}, {0, -0.24, 0.3, 0.05}} do
 		gear("Face", head, Vector3.new(f[3], f[4], 0.04), CFrame.new(f[1], f[2], -0.61), Color3.fromRGB(34, 28, 24), SM, "Head")
-	end
+	end end
 	gear("HelmetBrim", head, Vector3.new(0.12, 1.95, 1.95), CFrame.new(0, 0.36, 0) * turn, STEEL, Enum.Material.Metal, "Head", "Cylinder")
 	new("SpecialMesh", {MeshType = Enum.MeshType.Sphere}, gear("HelmetDome", head, Vector3.new(1.46, 0.95, 1.46), CFrame.new(0, 0.42, 0), STEEL, Enum.Material.Metal, "Head"))
 	gear("Collar", torso, Vector3.new(1.3, 0.22, 1.12), CFrame.new(0, 0.95, 0), coat2, F, "Body")
@@ -81,7 +98,7 @@ local function soldier(name, coat, coat2)
 	return m, root
 end
 local SRV = game.ServerStorage
-clear(SRV, "EnemySoldier") soldier("EnemySoldier", Color3.fromRGB(112, 98, 74), Color3.fromRGB(92, 80, 60)).Parent = SRV
+clear(SRV, "EnemySoldier") soldier("EnemySoldier", Color3.fromRGB(112, 98, 74), Color3.fromRGB(92, 80, 60), true).Parent = SRV
 clear(SRV, "WarShot") new("BindableEvent", {Name = "WarShot"}, SRV)
 clear(SP, "StarterCharacter")
 soldier("StarterCharacter", COAT, COAT2).Parent = SP

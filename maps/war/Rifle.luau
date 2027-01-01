@@ -45,19 +45,25 @@ function Rifle.make()
 end
 -- A rifle for a soldier's right hand, welded to the arm. Others see this one
 function Rifle.give(character, bayonet)
-	local arm = character:FindFirstChild("Right Arm")
-	if not arm or character:FindFirstChild("Rifle") then return end
+	local torso = character:FindFirstChild("Torso")
+	if not torso or character:FindFirstChild("Rifle") then return end
 	local model, list = Rifle.make()
+	local main, mainAt = model.Receiver, nil
+	for _, v in list do
+		v[1].Size *= 1.25 -- chunky, like the soldiers
+		v[2] = v[2].Rotation + v[2].Position * 1.25
+		v[1].CastShadow = true
+		if v[1] == main then mainAt = v[2] end
+	end
 	for _, v in list do
 		if v[1].Name == "Clip" then v[1]:Destroy() continue end
-		v[1].CastShadow = true
-		v[1].Size *= 1.25 -- chunky, like the soldiers
+		if v[1] == main then continue end
 		local w = Instance.new("Weld")
-		-- the hand holds it behind the trigger. The arm turns in a bit, so the rifle turns out to point straight ahead
-		w.Part0, w.Part1 = arm, v[1]
-		w.C0 = CFrame.new(-0.42, -0.9, -0.49) * CFrame.Angles(0, 0, math.rad(19)) * CFrame.new(0, -0.52, -0.46) * CFrame.Angles(math.rad(-90), 0, 0) * (v[2].Rotation + v[2].Position * 1.25)
-		w.Parent = v[1]
+		w.Part0, w.Part1, w.C0, w.Parent = main, v[1], mainAt:Inverse() * v[2], v[1]
 	end
+	-- War/Pose moves this joint, and the arms follow the rifle
+	local j = Instance.new("Motor6D")
+	j.Name, j.Part0, j.Part1, j.C0, j.C1, j.Parent = "RifleJoint", torso, main, CFrame.new(0, 0, -0.9), mainAt:Inverse(), main
 	if bayonet then
 		local b = Instance.new("Part")
 		b.Name, b.Size, b.Color, b.Material, b.Reflectance = "Bayonet", Vector3.new(0.07, 0.13, 1.7), Color3.fromRGB(196, 200, 205), M, 0.25
