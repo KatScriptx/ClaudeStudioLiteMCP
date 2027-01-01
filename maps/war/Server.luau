@@ -67,6 +67,7 @@ Act.OnServerEvent:Connect(function(player, what, value)
 	local gun, c = guns[player], player.Character
 	if what == "reload" and gun then
 		local mine = gun
+		if c then c:SetAttribute("ReloadAt", os.clock()) end -- the enemy can use this moment
 		task.delay(S.ReloadTime * 0.75, function() mine.ammo = S.Magazine end)
 	elseif what == "stance" and c and (value == "Stand" or value == "Crouch" or value == "Prone") then c:SetAttribute("Stance", value)
 	elseif what == "aim" and c then c:SetAttribute("Aiming", value == true)

@@ -166,6 +166,66 @@ local function peek(e)
 	return what
 end
 
+-- Yells and runs straight at you with the bayonet. Shooting him twice, or once in the head, stops him
+local function charge(e)
+	e.chargedAt = os.clock()
+	aim(e, false)
+	stance(e, "Stand")
+	e.face = e.spot
+	War.Noise:FireAllClients("yell", e.model)
+	if pause(e, 0.55) then return end
+	e.face = nil
+	e.human.AutoRotate = true
+	e.human.WalkSpeed = E.ChargeSpeed
+	e.model:SetAttribute("Charging", true)
+	local last, path, step, asked = os.clock() + 7, nil, 2, 0
+	local best, since = math.huge, os.clock()
+	while alive(e) and os.clock() < last do
+		local r, head, _, c = body(e.target)
+		if not r then break end
+		local to = r.Position
+		local d = ((to - e.root.Position) * FLAT).Magnitude
+		if d < 5 and math.abs(to.Y - e.root.Position.Y) < 5 then
+			e.model:SetAttribute("Stab", os.clock())
+			War.Noise:FireAllClients("stab", e.model)
+			task.wait(0.16)
+			local again = body(e.target)
+			if alive(e) and again and ((again.Position - e.root.Position) * FLAT).Magnitude < 6.5 then
+				c:FindFirstChildOfClass("Humanoid"):TakeDamage(E.Stab)
+				War.Hurt:FireClient(e.target, e.root.Position)
+			end
+			pause(e, 0.9)
+			last = os.clock() -- one stab, then he backs off to cover
+			break
+		end
+		if open(e.root.Position, to) then path = nil e.human:MoveTo(to)
+		else
+			if not path or os.clock() - asked > 1 then
+				asked = os.clock()
+				local p = PFS:CreatePath({AgentRadius = 1.8, AgentHeight = 5, AgentCanJump = false})
+				local ok = pcall(p.ComputeAsync, p, e.root.Position, to)
+				path, step = ok and p.Status == Enum.PathStatus.Success and p:GetWaypoints() or {}, 2
+			end
+			while path[step] and ((path[step].Position - e.root.Position) * FLAT).Magnitude < 2 do step += 1 end
+			if not path[step] then break end
+			e.human:MoveTo(path[step].Position)
+		end
+		if d < best - 0.5 then best, since = d, os.clock() end
+		if os.clock() - since > 2.5 then break end
+		task.wait(0.05)
+	end
+	if alive(e) then e.model:SetAttribute("Charging", false) e.human:MoveTo(e.root.Position) end
+end
+-- a good moment: you are hurt, you reload, or you hide too long in one place
+local function wantsCharge(e)
+	local r, _, _, c = body(e.target)
+	if not r or os.clock() - e.chargedAt < E.ChargeRest or os.clock() - e.seenAt > 6 or e.human.Health < 40 then return false end
+	local d = (r.Position - e.root.Position).Magnitude
+	if d < E.ChargeFrom[1] or d > E.ChargeFrom[2] then return false end
+	local weak = c:FindFirstChildOfClass("Humanoid").Health < 60 or os.clock() - (c:GetAttribute("ReloadAt") or 0) < 2 or os.clock() - e.spotSince > E.Patience
+	return rng:NextNumber() < E.Charge * (weak and 1.5 or 0.35)
+end
+
 local function wander(e)
 	aim(e, false)
 	local s = spots[rng:NextInteger(1, #spots)]
@@ -188,6 +248,7 @@ local function search(e)
 	if os.clock() - e.seenAt > 8 then e.aware, e.streak, e.notice = false, 0, 0 end
 end
 local function fight(e)
+	if wantsCharge(e) then charge(e) if not alive(e) then return end end
 	local camping = os.clock() - e.spotSince > E.Patience
 	-- seen in the open and close: a fast shot before he runs
 	if e.sees and (e.spot - e.root.Position).Magnitude < 45 and os.clock() - e.shotAt > S.BoltTime and e.ammo > 0 and rng:NextNumber() < 0.6 then
@@ -209,6 +270,7 @@ local function fight(e)
 	for _ = 1, rng:NextInteger(2, 4) do
 		local health = e.human.Health
 		if e.ammo < 1 then
+			War.Noise:FireAllClients("clip", e.model)
 			pause(e, S.ReloadTime)
 			e.ammo = S.Magazine
 		end
@@ -227,6 +289,7 @@ local function fight(e)
 			end
 		end
 		if e.human.Health < health then return end -- hit: another cover
+		if wantsCharge(e) then return end
 		if os.clock() - e.spotSince > E.Patience then return end
 	end
 end
@@ -251,12 +314,12 @@ local function spawnOne(n)
 	for _, st in {"Climbing", "FallingDown", "Ragdoll", "Jumping", "Swimming"} do human:SetStateEnabled(Enum.HumanoidStateType[st], false) end
 	m:SetAttribute("Stance", "Stand")
 	m:PivotTo(CFrame.new(best.Position + Vector3.new(0, 3.1, 0)) * CFrame.Angles(0, math.pi, 0))
-	Rifle.give(m)
+	Rifle.give(m, true)
 	m.Parent = folder
 	pcall(function() root:SetNetworkOwner(nil) end)
 	local now = os.clock()
 	local e = {model = m, human = human, root = root, stance = "Stand", aiming = false, aware = false, sees = false, spot = root.Position, seenAt = now, spotSince = now, anchor = root.Position,
-		scares = 0, scaredAt = 0, streak = 0, ammo = S.Magazine, shotAt = 0, notice = 0}
+		scares = 0, scaredAt = 0, streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0}
 	table.insert(list, e)
 	local before = 100
 	human.HealthChanged:Connect(function(h)
@@ -265,7 +328,7 @@ local function spawnOne(n)
 	end)
 	human.Died:Once(function()
 		table.remove(list, table.find(list, e))
-		m:SetAttribute("Dead", true) m:SetAttribute("Aiming", false) m:SetAttribute("Stance", "Stand")
+		m:SetAttribute("Dead", true) m:SetAttribute("Charging", false) m:SetAttribute("Aiming", false) m:SetAttribute("Stance", "Stand")
 		root.Anchored = true
 		local foot = CFrame.new(root.Position.X, 0, root.Position.Z) * root.CFrame.Rotation
 		Tween:Create(root, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {CFrame = foot * CFrame.Angles(math.rad(88), 0, 0) * CFrame.new(0, 3, 0) + Vector3.new(0, 0.6, 0)}):Play()

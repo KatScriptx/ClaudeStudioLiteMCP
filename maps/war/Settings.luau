@@ -16,12 +16,15 @@ return {
 	Enemy = {
 		Skill = 1, Count = 1, First = 6, Respawn = 7,
 		Damage = 50, Hit = 0.5, -- how often he hits someone who stands still close by
-		Walk = 7, Run = 15, Sight = 260, Hear = 220,
+		Walk = 7, Run = 15, Sight = 95, Hear = 220, -- Sight is short because of the fog
 		LookTime = {0.9, 1.7}, AimTime = {0.8, 1.4}, HideTime = {1, 2.4}, ScaredTime = {1, 2.2}, -- seconds, from and to
 		Brave = 0.35, -- how often he stays up after a shot
-		Patience = 14, -- after this many seconds in one place he comes around the side
+		-- the charge: he yells and runs at you with the bayonet
+		Charge = 0.5, ChargeSpeed = 19.5, ChargeFrom = {12, 75}, ChargeRest = 16, Stab = 65, -- how often, how fast, from how far, seconds between two charges, damage
+		Patience = 9, -- after this many seconds in one place he comes around the side
 		Lost = 7, -- after this long without seeing you he walks to where you were
 	},
+	Rain = 260, -- drops per second. Less is lighter for phones
 	Look = 0.45, AimLook = 0.2, -- touch: degrees the view turns for each pixel you slide. The player can change it with - and +
 	Sounds = { -- sound, volume, pitch
 		shot = {"rbxassetid://103104730555203", 1, 1},
@@ -37,6 +40,13 @@ return {
 		thud = {"rbxassetid://111824338056647", 0.9, 1},
 		hurt = {"rbxassetid://118658960190821", 0.9, 1},
 		heart = {"rbxassetid://135454814111440", 0.8, 1},
+		rain = {"rbxassetid://5911952995", 0.35, 1},
+		thunder = {"rbxassetid://136909414800877", 0.9, 1},
+		guns = {"rbxassetid://9113169432", 0.6, 1},
+		yell = {"rbxassetid://80448132497117", 1.6, 0.95},
+		stab = {"rbxassetid://108673879396403", 1, 0.9},
+		breath = {"rbxassetid://6814463121", 0.6, 1},
+		ring = {"rbxassetid://18939003571", 0.35, 1},
 		mudStep = {"rbxassetid://17763013466", 0.5, 1},
 	},
 }

@@ -11,7 +11,7 @@ end
 -- scripts
 clear(RS, "War")
 local War = new("Folder", {Name = "War"}, RS)
-for _, n in {"Shoot", "Shown", "Hit", "Act", "Hurt"} do new("RemoteEvent", {Name = n}, War) end
+for _, n in {"Shoot", "Shown", "Hit", "Act", "Hurt", "Noise"} do new("RemoteEvent", {Name = n}, War) end
 for _, n in {"Settings", "Rifle"} do new("ModuleScript", {Name = n, Source = code[n]}, War) end
 clear(SS, "WarServer") new("Script", {Name = "WarServer", Source = code.Server}, SS)
 clear(SS, "WarEnemies") new("Script", {Name = "WarEnemies", Source = code.Enemies}, SS)
@@ -145,12 +145,12 @@ sp.Size = Vector3.new(8, 0.2, 8) sp.CFrame = CFrame.new(0, 0.1, 14) sp.Transpare
 for _, d in sp:GetChildren() do if d:IsA("Decal") then d:Destroy() end end
 -- a gray, cloudy light
 local L = game.Lighting
-L.ClockTime, L.Brightness, L.OutdoorAmbient, L.Ambient = 13, 1.9, Color3.fromRGB(138, 136, 130), Color3.fromRGB(104, 102, 98)
-L.ExposureCompensation, L.ShadowSoftness = 0.35, 0.8
+L.ClockTime, L.Brightness, L.OutdoorAmbient, L.Ambient = 17.9, 0.5, Color3.fromRGB(66, 72, 80), Color3.fromRGB(42, 46, 52)
+L.ExposureCompensation, L.ShadowSoftness = 0.15, 0.8
 L.EnvironmentDiffuseScale, L.EnvironmentSpecularScale = 0, 0.3
 clear(L, "WarColor") new("ColorCorrectionEffect", {Name = "WarColor", Saturation = -0.35, Contrast = 0.08, TintColor = Color3.fromRGB(255, 250, 240)}, L)
 for _, e in L:GetChildren() do if e:IsA("SunRaysEffect") or e:IsA("DepthOfFieldEffect") then e.Enabled = false end end
 local at = L:FindFirstChildOfClass("Atmosphere") or new("Atmosphere", {}, L)
-at.Density, at.Haze, at.Color, at.Decay, at.Glare, at.Offset = 0.42, 8, Color3.fromRGB(190, 190, 188), Color3.fromRGB(150, 150, 148), 0, 0
+at.Density, at.Haze, at.Color, at.Decay, at.Glare, at.Offset = 0.72, 6, Color3.fromRGB(96, 102, 110), Color3.fromRGB(58, 62, 68), 0, 0
 workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 34, 30), Vector3.new(-16, 0, -60))
 return "ok, parts " .. #room:GetDescendants()

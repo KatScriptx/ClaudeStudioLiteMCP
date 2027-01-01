@@ -54,6 +54,13 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 			local bolt = e.bolt and (os.clock() - e.bolt - 0.25) / 0.75 or 2 -- working the bolt: the rifle dips
 			local dip = bolt > 0 and bolt < 1 and sin(bolt * math.pi) or 0
 			local more = pitch * e.aim + sin(e.t * 1.6) * rad(1.5) + rad(80) * e.prone + lean * up - rad(22) * dip + s * rad(4) * w
+			-- charging: the rifle low and forward, then a hard push
+			local stab = c:GetAttribute("Stab")
+			if stab ~= e.stabbed then e.stabbed, e.stabAt = stab, os.clock() end
+			local push = e.stabAt and math.max(0, 1 - math.abs((os.clock() - e.stabAt) / 0.18 - 1)) or 0
+			e.charge = (e.charge or 0) + ((c:GetAttribute("Charging") and 1 or 0) - (e.charge or 0)) * k
+			more += rad(26) * e.charge * (1 - e.aim) + rad(14) * push
+			if push > 0 then e.j.R.Transform *= CFrame.new(0, -1.3 * push, 0) * CFrame.Angles(rad(14 * push), 0, 0) end
 			e.j.RS.Transform = CFrame.Angles(0, rad(25 - 3 * e.aim), 0) * CFrame.Angles(0, 0, rad(48 + 42 * e.aim) + more)
 			e.j.LS.Transform = CFrame.Angles(0, rad(-50 + 2 * e.aim), 0) * CFrame.Angles(0, 0, -rad(62 + 22 * e.aim) - more)
 		else

@@ -6,5 +6,6 @@ for f, o in {Settings = War.Settings, Rifle = War.Rifle, Server = game.ServerScr
 	assert(#s > 400 and loadstring(s), "bad " .. f)
 	o.Source = s
 end
+if not War:FindFirstChild("Noise") then local n = Instance.new("RemoteEvent") n.Name = "Noise" n.Parent = War end
 for _, c in workspace:GetChildren() do if c.Name:sub(1, 8) == "LookTest" then c:Destroy() end end
 return "updated"

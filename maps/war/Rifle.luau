@@ -44,7 +44,7 @@ function Rifle.make()
 	return model, list
 end
 -- A rifle for a soldier's right hand, welded to the arm. Others see this one
-function Rifle.give(character)
+function Rifle.give(character, bayonet)
 	local arm = character:FindFirstChild("Right Arm")
 	if not arm or character:FindFirstChild("Rifle") then return end
 	local model, list = Rifle.make()
@@ -57,6 +57,14 @@ function Rifle.give(character)
 		w.Part0, w.Part1 = arm, v[1]
 		w.C0 = CFrame.new(-0.42, -0.9, -0.49) * CFrame.Angles(0, 0, math.rad(19)) * CFrame.new(0, -0.52, -0.46) * CFrame.Angles(math.rad(-90), 0, 0) * (v[2].Rotation + v[2].Position * 1.25)
 		w.Parent = v[1]
+	end
+	if bayonet then
+		local b = Instance.new("Part")
+		b.Name, b.Size, b.Color, b.Material, b.Reflectance = "Bayonet", Vector3.new(0.07, 0.13, 1.7), Color3.fromRGB(196, 200, 205), M, 0.25
+		b.CanCollide, b.CanTouch, b.CanQuery, b.Massless = false, false, false, true
+		local w = Instance.new("Weld")
+		w.Part0, w.Part1, w.C0, w.Parent = model.Muzzle, b, CFrame.new(0.85, 0.05, 0) * CFrame.Angles(0, math.rad(-90), 0), b
+		b.Parent = model
 	end
 	model.Parent = character
 end

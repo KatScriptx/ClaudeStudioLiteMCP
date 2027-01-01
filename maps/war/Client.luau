@@ -15,6 +15,7 @@ local aimK, crouchK, stepT, walkK, dip, dipV, mud = 0, 0, 0, 0, 0, 0, false
 local kick, kickV, back, backV, swayX, swayY = 0, 0, 0, 0, 0, 0
 local shake, lastLook, tilt = 0, nil, 0
 local scare, hurtK, hurtFrom, hurtAt, darkK, beat = 0, 0, nil, 0, 0, 0 -- danger
+local breathe, breathing, ring = 0, nil, 0
 
 local function play(name, where, quiet)
 	local d = S.Sounds[name]
@@ -130,6 +131,10 @@ local compass = make("Frame", {Size = UDim2.fromOffset(250, 250), Position = UDi
 local wedge = make("Frame", {Size = UDim2.fromOffset(74, 7), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(190, 40, 28), BackgroundTransparency = 1, BorderSizePixel = 0}, compass)
 make("UICorner", {CornerRadius = UDim.new(1, 0)}, wedge)
 local black = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, TextTransparency = 1, Font = Enum.Font.Oswald, TextSize = 30, TextColor3 = Color3.fromRGB(200, 190, 175), Text = "YOU WENT DOWN", ZIndex = 50})
+local tired = 0
+local muffle = Instance.new("EqualizerSoundEffect") muffle.Enabled, muffle.LowGain, muffle.Parent = false, 0, game:GetService("SoundService")
+local blur = Instance.new("BlurEffect") blur.Size, blur.Parent = 0, game.Lighting
+if S.Sounds.breath then breathing = Instance.new("Sound") breathing.SoundId, breathing.Volume, breathing.Looped, breathing.Parent = S.Sounds.breath[1], 0, true, cam breathing:Play() end
 local function danger(dt)
 	hurtK *= exp(-dt * 1.6)
 	scare *= exp(-dt * 0.75)
@@ -142,6 +147,18 @@ local function danger(dt)
 	if left > 0 then
 		local d = cam.CFrame:PointToObjectSpace(hurtFrom)
 		compass.Rotation = math.deg(math.atan2(d.X, -d.Z))
+	end
+	-- a shot close to your head: everything sounds far away for a moment, and your ears ring
+	ring *= exp(-dt * 0.9)
+	muffle.Enabled = ring > 0.06
+	muffle.HighGain, muffle.MidGain = -38 * math.min(ring, 1), -16 * math.min(ring, 1)
+	blur.Size = (hurtK * 9 + ring * 4)
+	-- breathing: after you ran, when you are scared or hurt
+	if running and walkK > 1.2 then tired = math.min(1, tired + dt / 5) else tired = math.max(0, tired - dt / 7) end
+	if breathing then
+		local want = char and math.clamp(math.max(tired - 0.3, scare * 0.9, os.clock() < breathe and 0.6 or 0, (0.7 - health) * 1.3), 0, 1) or 0
+		breathing.Volume += (want * S.Sounds.breath[2] - breathing.Volume) * (1 - exp(-dt * 2.5))
+		breathing.PlaybackSpeed = S.Sounds.breath[3] * (1 + want * 0.15)
 	end
 	if health < 0.6 and os.clock() > beat then beat = os.clock() + 0.55 + health * 0.6 play("heart", nil, 1.3 - health) end
 end
@@ -306,6 +323,7 @@ War.Hit.OnClientEvent:Connect(function(kind, down, distance)
 end)
 War.Shown.OnClientEvent:Connect(function(who, from, to)
 	play("shot", from)
+	task.delay(0.5, function() local t = who and who:FindFirstChild("Torso") if t and not who:GetAttribute("Dead") then play("bolt", t.Position, 1.3) task.wait(0.4) play("boltClose", t.Position, 1.3) end end)
 	-- the flash and smoke show where he is
 	local p = Instance.new("Part")
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
@@ -338,14 +356,63 @@ War.Shown.OnClientEvent:Connect(function(who, from, to)
 	if char and d < 9 then
 		if not (hit and hit.Instance:IsDescendantOf(char)) then play("crack", near) end
 		scare = math.min(1, scare + 1 - d / 12)
-		shake = math.max(shake, 1.2 - d / 9)
+		shake = math.max(shake, 1.9 - d / 7)
+		if d < 5 then ring = math.max(ring, 1 - d / 7) play("ring", nil, 1 - d / 7) end
 	end
 end)
 War.Hurt.OnClientEvent:Connect(function(from)
 	hurtFrom, hurtAt, hurtK, scare = from, os.clock(), 1, 1
-	shake = 2.2
+	shake = 3
+	ring = 1
+	play("ring")
 	kickV += 24
 	play("hurt")
+end)
+
+War.Noise.OnClientEvent:Connect(function(name, who)
+	local torso = who and who:FindFirstChild("Torso")
+	if not torso then return end
+	play(name, torso.Position, name == "yell" and 1 or 1)
+	if name == "yell" and char then
+		local d = (torso.Position - cam.CFrame.Position).Magnitude
+		scare = math.min(1, scare + math.clamp(1.3 - d / 80, 0.2, 1))
+		breathe = os.clock() + 7
+	end
+end)
+
+-- the storm: rain around you, lightning that shows everything for a moment, thunder and far guns
+task.spawn(function()
+	local function loop(name) local d = S.Sounds[name] if not d then return end local l = Instance.new("Sound") l.Name, l.SoundId, l.Volume, l.PlaybackSpeed, l.Looped, l.Parent = name, d[1], d[2], d[3], true, game:GetService("SoundService") l:Play() return l end
+	loop("rain")
+	local cloud = Instance.new("Part")
+	cloud.Anchored, cloud.CanCollide, cloud.CanQuery, cloud.CanTouch, cloud.Transparency, cloud.Size, cloud.CastShadow = true, false, false, false, 1, Vector3.new(46, 1, 46), false
+	local r = Instance.new("ParticleEmitter")
+	r.Texture, r.Color, r.LightInfluence, r.LightEmission = "rbxasset://textures/particles/sparkles_main.dds", ColorSequence.new(Color3.fromRGB(176, 190, 205)), 0.4, 0.1
+	r.Orientation = Enum.ParticleOrientation.VelocityParallel
+	r.EmissionDirection, r.Speed, r.Lifetime, r.Rate, r.SpreadAngle = Enum.NormalId.Bottom, NumberRange.new(62, 74), NumberRange.new(0.42, 0.5), S.Rain, Vector2.new(3, 3)
+	r.Size, r.Squash = NumberSequence.new(0.34), NumberSequence.new(3)
+	r.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.55), NumberSequenceKeypoint.new(1, 0.6)})
+	r.Parent = cloud
+	cloud.Parent = workspace.Terrain
+	Run.RenderStepped:Connect(function()
+		local p = cam.CFrame.Position
+		cloud.CFrame = CFrame.new(p + cam.CFrame.LookVector * Vector3.new(12, 0, 12) + Vector3.new(0, 20, 0))
+	end)
+	local L = game.Lighting
+	local amb, out, air = L.Ambient, L.OutdoorAmbient, L:FindFirstChildOfClass("Atmosphere")
+	local thick = air and air.Density
+	local function light(k)
+		L.Ambient, L.OutdoorAmbient = amb:Lerp(Color3.fromRGB(190, 205, 225), k), out:Lerp(Color3.fromRGB(215, 228, 245), k)
+		if air then air.Density = thick * (1 - 0.3 * k) end
+	end
+	task.spawn(function() while true do task.wait(math.random(9, 24)) play("guns", nil, 0.5 + math.random() * 0.5) end end)
+	task.wait(6)
+	while true do
+		for _, k in {1, 0.25, 0.8, 0.45, 0.2, 0} do light(k) task.wait(0.05 + math.random() * 0.05) end
+		task.wait(0.5 + math.random() * 1.8)
+		play("thunder", nil, 0.7 + math.random() * 0.4)
+		task.wait(math.random(12, 26))
+	end
 end)
 
 local function setup(c)
