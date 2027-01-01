@@ -12,20 +12,10 @@ local me = player.UserId
 local function pets() for _, p in ipairs(f:InvokeServer("state").players) do if p.id == me then return p.pets, p.cash end end end
 local function go(x, z) player.Character.HumanoidRootPart.CFrame = CFrame.new(x, 24, z) * CFrame.Angles(0, math.pi, 0) task.wait(0.7) end
 task.wait(7)
-f:InvokeServer("pet", me, "Frog", "Gold", "", 1) f:InvokeServer("pet", me, "Camel", "", "Candied", 1) f:InvokeServer("pet", me, "Moonfire Kitsune", "", "", 1) f:InvokeServer("pet", me, "Walrus", "", "", 1)
-go(-123, -60) log("outside pen: " .. tostring(button))
-go(-123 - 20, -101) log("by frog: " .. tostring(button) .. " pets " .. pets())
-remote:FireServer("main") task.wait(0.6) log("carry: " .. tostring(button))
+f:InvokeServer("pet", me, "Moonfire Kitsune", "", "", 1)
+go(-143, -101) log("by kitsune: " .. tostring(button)) remote:FireServer("main") task.wait(0.6) log("carry: " .. tostring(button))
 local hum = player.Character.Humanoid
 hum:MoveTo(Vector3.new(-143, 23, -60)) task.wait(3)
-hum:MoveTo(Vector3.new(-70, 23, -20)) task.wait(5)
-go(-46, -6) log("stand: " .. tostring(button))
-task.wait(2)
-local n, c = pets() remote:FireServer("main") task.wait(0.5) local n2, c2 = pets() log("sold: " .. n .. " to " .. n2 .. " cash +" .. c2 - c .. " " .. tostring(button))
-go(-123, -101) remote:FireServer("main") task.wait(0.5) log("second: " .. tostring(button)) remote:FireServer("main") task.wait(0.5) log("put back: " .. tostring(button) .. " " .. pets())
-go(-143, -101) remote:FireServer("main") task.wait(0.5) go(0, 60) log("left zone: " .. tostring(button) .. " " .. pets())
-go(-123, -101) remote:FireServer("main") task.wait(3.5) log("kitsune: " .. tostring(button))
-local r = hud:InvokeServer("sell") log("HUD sell: " .. tostring(r and r.note) .. " " .. pets())
-go(-143, -101) remote:FireServer("main") task.wait(0.5) player.Character.Humanoid.Health = 0 task.wait(1) log("died: " .. pets()) task.wait(6)
-for _, m in ipairs(workspace.TrapMap:GetChildren()) do if m:IsA("Model") and m.PrimaryPart and m.PrimaryPart.Position.Z < -60 and m:FindFirstChild("Root") then log(m.Name .. " " .. tostring(m.PrimaryPart.Anchored) .. " " .. tostring(m.PrimaryPart.Position)) end end
+hum:MoveTo(Vector3.new(-60, 23, -20)) task.wait(5)
+remote:FireServer("main") task.wait(1) log("back: " .. tostring(button) .. " " .. pets()) go(-123, -70) task.wait(3)
 log("END")
