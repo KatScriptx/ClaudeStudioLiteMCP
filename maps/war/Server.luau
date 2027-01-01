@@ -41,8 +41,16 @@ Shoot.OnServerEvent:Connect(function(player, from, way)
 	gun.ammo -= 1
 	gun.last = os.clock()
 	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = {c}
+	local people = {}
+	for _, p in Players:GetPlayers() do if p.Character then table.insert(people, p.Character) end end
+	params.FilterDescendantsInstances = people
 	local hit = workspace:Raycast(from, way.Unit * S.Range, params)
+	-- other players: see Rifle.strike
+	for _, o in people do
+		if o == c then continue end
+		local part, at = Rifle.strike(from, way.Unit, o)
+		if part and at < (hit and (hit.Position - from).Magnitude or S.Range) then hit = {Instance = part, Position = from + way.Unit * at} end
+	end
 	WarShot:Fire(player, from, hit and hit.Position or from + way.Unit * 600)
 	for _, p in Players:GetPlayers() do if p ~= player then Shown:FireClient(p, c, from, hit and hit.Position or from + way.Unit * 300) end end
 	local target = hit and hit.Instance:FindFirstAncestorOfClass("Model")

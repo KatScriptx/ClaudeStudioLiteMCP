@@ -74,4 +74,26 @@ function Rifle.give(character, bayonet)
 	end
 	model.Parent = character
 end
+-- Which part of a soldier a bullet hits, and how far away. On the server rays don't find players who walked away from where
+-- they spawned (seen in RuStudio 0.744), so this looks at the body parts itself
+function Rifle.strike(from, way, character)
+	local best, part = math.huge, nil
+	for _, name in {"Head", "Torso", "Right Arm", "Left Arm", "Right Leg", "Left Leg"} do
+		local p = character:FindFirstChild(name)
+		if not p then continue end
+		local o, d = p.CFrame:PointToObjectSpace(from), p.CFrame:VectorToObjectSpace(way)
+		local half = (name == "Head" and Vector3.new(1.25, 1.25, 1.25) or p.Size) / 2
+		local near, far = 0, math.huge
+		for _, axis in {"X", "Y", "Z"} do
+			if math.abs(d[axis]) < 1e-6 then
+				if math.abs(o[axis]) > half[axis] then near, far = 1, 0 end
+			else
+				local a, b = (-half[axis] - o[axis]) / d[axis], (half[axis] - o[axis]) / d[axis]
+				near, far = math.max(near, math.min(a, b)), math.min(far, math.max(a, b))
+			end
+		end
+		if near <= far and near < best then best, part = near, p end
+	end
+	return part, best
+end
 return Rifle

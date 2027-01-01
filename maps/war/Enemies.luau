@@ -184,15 +184,21 @@ local function fire(e)
 	e.shotAt = os.clock()
 	local way = (want - from).Unit
 	local right = way:Cross(Vector3.yAxis).Unit
-	local off = hits and right * rng:NextNumber(-0.3, 0.3) or right * (rng:NextNumber() < 0.5 and -1 or 1) * rng:NextNumber(1.4, 2.4) + Vector3.new(0, rng:NextNumber(-0.4, 0.9), 0)
+	local off = hits and right * rng:NextNumber(-0.3, 0.3) or right * (rng:NextNumber() < 0.5 and -1 or 1) * rng:NextNumber(2.2, 3.1) + Vector3.new(0, rng:NextNumber(-0.4, 0.9), 0)
 	way = (want + off - from).Unit
-	local p = RaycastParams.new()
-	p.FilterDescendantsInstances = {folder}
-	local hit = workspace:Raycast(from, way * 600, p)
-	War.Shown:FireAllClients(e.model, from + way * 2.7 - Vector3.new(0, 0.3, 0), hit and hit.Position or from + way * 400)
-	local who = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+	local hit = workspace:Raycast(from, way * 600, world)
+	local stop = hit and (hit.Position - from).Magnitude or 400
+	-- who is in the way, in front of the wall
+	local who
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			local part, at = Rifle.strike(from, way, p.Character)
+			if part and at < stop then stop, who = at, p.Character end
+		end
+	end
+	War.Shown:FireAllClients(e.model, from + way * 2.7 - Vector3.new(0, 0.3, 0), from + way * stop)
 	local human = who and who:FindFirstChildOfClass("Humanoid")
-	local landed = human and human.Health > 0 and Players:GetPlayerFromCharacter(who) ~= nil
+	local landed = human ~= nil and human.Health > 0
 	e.model:SetAttribute("LastShot", string.format("%s%s%s %s", hits and "aimed" or "missed", covered and " covered" or "", landed and " HIT" or "", landed and "" or hit and hit.Instance.Name or "air"))
 	if landed then
 		human:TakeDamage(E.Damage)
