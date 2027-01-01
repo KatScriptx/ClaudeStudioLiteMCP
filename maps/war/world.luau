@@ -81,10 +81,13 @@ local function sea()
 		local p = Instance.new("Part") p.Name = "Floor" p.Size = Vector3.new(1200, 8, 1200) p.Position = AT + Vector3.new(x * 1200, SEA - 70, z * 1200) p.Color = Color3.fromRGB(34, 46, 56) p.Material = Enum.Material.Sand p.Anchored = true p.CastShadow = false p.CanTouch = false p.Parent = f
 	end end end
 	T.WaterColor, T.WaterReflectance, T.WaterTransparency, T.WaterWaveSize, T.WaterWaveSpeed = Color3.fromRGB(44, 74, 86), 0.5, 0.35, 0.3, 12
-	T:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(84, 70, 58))
+	T:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(128, 112, 96))
 	T:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(92, 108, 66))
 	T:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(84, 104, 60))
 	T:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(112, 94, 74))
+	local c = T:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	c.Cover, c.Density, c.Color, c.Enabled = 0.92, 0.75, Color3.fromRGB(150, 156, 164), true
+	c.Parent = T
 	say("sea done")
 end
 local function things()

@@ -428,6 +428,7 @@ task.spawn(function()
 				local far = math.clamp((math.abs(p.Z) - 260) / 500, 0, 1)
 				here += ((1 - far) - here) * 0.1
 				thick = 0.36 + 0.22 * here
+				L.ExposureCompensation = 0.3 + 0.45 * (1 - here) -- and a bit lighter
 				air.Density, air.Haze = thick * (1 - 0.3 * flash), 2.6 + 3.4 * here
 			end
 			if sound then sound.Volume = S.Sounds.rain[2] * (dry and 0.45 or 1) end
