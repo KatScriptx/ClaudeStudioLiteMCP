@@ -12,7 +12,7 @@ local function sub(n) return new("Folder", {Name = n}, map) end
 local looks, walls, spots, starts, glow, water = sub("Looks"), sub("Walls"), sub("Spots"), sub("EnemySpawns"), sub("Lights"), sub("Water")
 local MAT = {mud = M.Mud, mudW = M.Mud, wood = M.Wood, woodD = M.Wood, woodL = M.Wood, bag = M.Fabric, bagD = M.Fabric, bagL = M.Fabric, steel = M.Metal, rust = M.CorrodedMetal, tree = M.Wood, rope = M.Fabric, glass = M.Neon, cloth = M.Fabric}
 local bad, n = {}, 0
-for _, id in {90315996925436, 111364714498667, 80010149548970, 132141366129571, 130702468322209, 105904115913240, 111639397905107, 115804542382482, 133315213300727} do
+for _, id in {90315996925436, 111364714498667, 80010149548970, 132141366129571, 130702468322209, 105904115913240, 81076331703031, 115804542382482, 133315213300727} do
 	local m = game:GetObjects("rbxassetid://" .. id)[1]
 	local parts = m:IsA("BasePart") and {m} or {}
 	for _, p in m:GetDescendants() do if p:IsA("MeshPart") then table.insert(parts, p) end end
