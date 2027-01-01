@@ -18,6 +18,11 @@ if not Store:FindFirstChild("Backup_BeforeTrading") then
 	game.StarterGui.PetTradingHub:Clone().Parent = f
 	f.Parent = Store
 end
+local skin = RS:FindFirstChild("StudSkin") or Instance.new("SurfaceAppearance")
+skin.Name, skin.ColorMap, skin.AlphaMode = "StudSkin", "rbxassetid://115837933652592", Enum.AlphaMode.Overlay
+skin.Parent = RS
+local look = workspace:FindFirstChild("KindTest_DeleteMe")
+if look then look:Destroy() end
 local function put(parent, name, class)
 	local s = parent:FindFirstChild(name)
 	if not s then s = Instance.new(class) s.Name = name s.Source = src[name] s.Parent = parent else s.Source = src[name] end

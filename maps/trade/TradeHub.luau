@@ -38,9 +38,12 @@ local function short(n)
 	repeat str, k = str:gsub("^(%d+)(%d%d%d)", "%1,%2") until k == 0
 	return "$" .. str
 end
+local limits = {}
 local function fit(t, size) -- long words get smaller instead of being cut off
+	local c = make("UITextSizeConstraint", {MinTextSize = 1}, t)
+	table.insert(limits, {c, size or t.TextSize})
+	c.MaxTextSize = math.max(2, math.floor((size or t.TextSize) * window.Fit.Scale + 0.5)) -- this counts in real pixels
 	t.TextScaled = true
-	make("UITextSizeConstraint", {MaxTextSize = size or t.TextSize, MinTextSize = 8}, t)
 end
 local function picture(icon, id) -- Astra's icons are 8 black copies and the real one on top
 	for _, o in ipairs(icon:GetChildren()) do if o:IsA("ImageLabel") then o.Image = id end end
@@ -68,6 +71,9 @@ local function resize()
 	local s = math.min(v.X / 1210, v.Y / 930)
 	window.Fit.Scale = s
 	window.Position = UDim2.fromScale(0.5, 0.5)
+	for i = #limits, 1, -1 do
+		if limits[i][1].Parent then limits[i][1].MaxTextSize = math.max(2, math.floor(limits[i][2] * s + 0.5)) else table.remove(limits, i) end
+	end
 	local shadow = kid(hub, "Window_Shadow")
 	if shadow then shadow.Fit.Scale = s shadow.Position = UDim2.new(0.5, 0, 0.5, 14 * s) end
 end
@@ -348,7 +354,7 @@ for _, s in ipairs(sides) do
 			kid(c, "Remove").Activated:Connect(function() local pet = state.trade and state.trade.mine.pets[i] if pet then send("remove", pet.id) end end)
 		end
 	end
-	fit(s.box.Heading.Trader) fit(s.box.Heading.Value) fit(s.box.Item.Count) fit(s.box.Cash.CashAmount) fit(s.box.Lock.State)
+	fit(s.box.Heading.Trader) fit(s.box.Heading.Value) fit(s.box.Item.Count) fit(s.box.Cash.CashAmount) fit(s.box.Lock.State) fit(s.box.Ready.Label)
 end
 for _, name in ipairs({"Left", "Right", "Fairness", "Status"}) do fit(confirm[name]) end
 fit(confirm.Confirm.Label)
@@ -430,7 +436,6 @@ local function drawOffers()
 		lockLook(b.Lock, o.lock)
 		paint(b.Ready, o.ready and GREEN or DARK)
 		b.Ready.Label.Text = o.ready and "Ready!" or i == 1 and "Ready?" or "Not ready"
-		fit(b.Ready.Label, 27)
 	end
 	local n = t and #t.mine.pets or 0
 	paint(mineBox.Add, t and n < 2 and BLUE or GREY)

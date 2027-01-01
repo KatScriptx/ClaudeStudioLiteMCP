@@ -276,7 +276,7 @@ end
 
 -- saving: cash, cage, rebirths, the Index and the pets in the pen
 local DataStoreService = game:GetService("DataStoreService")
-local gotStore, store = pcall(function() return DataStoreService:GetDataStore("TrapAPet_Test9") end)
+local gotStore, store = pcall(function() return DataStoreService:GetDataStore("TrapAPet_Test10") end)
 if not gotStore then warn("[Save] not available:", store) store = nil end
 local LOCK_TIME = 150 -- seconds after which a save that was never closed may be opened by another server
 
@@ -1049,7 +1049,7 @@ hud.OnServerInvoke = function(player, action)
 		task.wait(1)
 		trade.act(player, "add", d.pets[1].id) trade.act(player, "add", d.pets[2].id) trade.act(player, "add", d.pets[3].id)
 		local m, o = state()
-		task.wait(3) ok("2 pets is the most", #m.pets == 2)
+		task.wait(4) ok("2 pets is the most", #m.pets == 2)
 		trade.act(player, "bait", "apple", 99)
 		ok("only baits you have", m.n == 5)
 		trade.act(player, "cash", 1e12)
@@ -1111,6 +1111,9 @@ hud.OnServerInvoke = function(player, action)
 		trade.act(player, "ask", -5)
 		trade.act(bot, "decline", player.UserId)
 		task.wait(1)
+		pet(d, 1, animal("Grass", 1), "Rainbow") pet(d, 2, animal("Jungle", 2), "Gold") pet(d, 3, animal("Ice", 3), "Shiny") pet(d, 1, animal("Grass", 1)) pet(d, 2, animal("Swamp", 2) or animal("Jungle", 2), "Shiny") pet(d, 3, animal("Desert", 3), "Gold")
+		trade.left(bot) data[bot] = nil
+		for _, p in ipairs(b.pets) do p.model:Destroy() end
 		d.tut = 1
 		ok("END", true)
 		return

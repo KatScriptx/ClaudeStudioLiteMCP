@@ -7,4 +7,7 @@ player:GetAttributeChangedSignal("Test"):Connect(function() l.Text = player:GetA
 local hud = game:GetService("ReplicatedStorage"):WaitForChild("HudFunction")
 task.wait(14)
 player.PlayerGui.PetTradingHub.Enabled = true
-hud:InvokeServer("T")
+task.spawn(function() hud:InvokeServer("T") player.PlayerGui.PetTradingHub.Enabled = false task.wait(0.5) hud:InvokeServer("base") task.wait(0.5)
+	local r = player.Character.HumanoidRootPart workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
+	workspace.CurrentCamera.CFrame = CFrame.lookAt(r.Position + Vector3.new(0, 16, -18), r.Position + Vector3.new(0, 0, -48)) task.wait(9) workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+	r.CFrame = CFrame.new(0, 25, 36) * CFrame.Angles(0, math.pi, 0) end)

@@ -38,7 +38,13 @@ local DARK, LIGHT = Color3.fromRGB(176, 112, 16), Color3.fromRGB(255, 222, 110)
 function K.Paint(model, kind)
 	if not K.List[kind] then return end
 	local list, lo, long = parts(model)
+	-- a pet's own picture has its colour in it. StudSkin is only the edges of the studs, so every colour shows
+	local skin = game:GetService("ReplicatedStorage"):FindFirstChild("StudSkin")
 	for _, p in ipairs(list) do
+		if p:IsA("MeshPart") and p.TextureID ~= "" then
+			p.TextureID = ""
+			if skin then skin:Clone().Parent = p end
+		end
 		local h, s, v = p.Color:ToHSV()
 		if kind == "Gold" then
 			p.Color = DARK:Lerp(LIGHT, math.clamp(v * (1 - s * 0.35), 0, 1))
@@ -46,7 +52,7 @@ function K.Paint(model, kind)
 			-- another colour than its normal brothers
 			p.Color = s < 0.14 and Color3.fromHSV(0.52, 0.16, math.min(1, v * 1.04)) or Color3.fromHSV((h + 0.5) % 1, math.clamp(s, 0.3, 0.8), math.clamp(v * 1.08, 0.3, 0.97))
 		else
-			p:SetAttribute("Hue", (p.Position.Z - lo) / long * 0.4 + v * 0.35)
+			p:SetAttribute("Hue", (p.Position.Z - lo) / long * 0.5 + v * 1.1)
 			p:SetAttribute("Light", v)
 			p.Color = Color3.fromHSV(p:GetAttribute("Hue"), 0.62, 0.55 + 0.4 * v)
 		end

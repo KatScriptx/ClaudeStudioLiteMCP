@@ -2,7 +2,7 @@ t=open('../TrapServer.luau').read()
 def one(a,b):
     global t
     assert t.count(a)==1,(t.count(a),a[:100]); t=t.replace(a,b)
-one('GetDataStore("TrapAPet_1")','GetDataStore("TrapAPet_Test9")')
+one('GetDataStore("TrapAPet_1")','GetDataStore("TrapAPet_Test10")')
 t=t.replace('remote:FireClient(','TESTFIRE(')
 one('local map = workspace:FindFirstChild("TrapMap")','local function TESTFIRE(p, ...) if typeof(p) == "Instance" then remote:FireClient(p, ...) end end\nlocal map = workspace:FindFirstChild("TrapMap")')
 one('send = function(event, player, ...) event:FireClient(player, ...) end','send = function(event, player, ...) if typeof(player) == "Instance" then event:FireClient(player, ...) end end')
@@ -28,7 +28,7 @@ one('	if action:sub(1, 5) == "test:" then\n','''	if action == "T" then
 		task.wait(1)
 		trade.act(player, "add", d.pets[1].id) trade.act(player, "add", d.pets[2].id) trade.act(player, "add", d.pets[3].id)
 		local m, o = state()
-		task.wait(3) ok("2 pets is the most", #m.pets == 2)
+		task.wait(4) ok("2 pets is the most", #m.pets == 2)
 		trade.act(player, "bait", "apple", 99)
 		ok("only baits you have", m.n == 5)
 		trade.act(player, "cash", 1e12)
@@ -90,6 +90,9 @@ one('	if action:sub(1, 5) == "test:" then\n','''	if action == "T" then
 		trade.act(player, "ask", -5)
 		trade.act(bot, "decline", player.UserId)
 		task.wait(1)
+		pet(d, 1, animal("Grass", 1), "Rainbow") pet(d, 2, animal("Jungle", 2), "Gold") pet(d, 3, animal("Ice", 3), "Shiny") pet(d, 1, animal("Grass", 1)) pet(d, 2, animal("Swamp", 2) or animal("Jungle", 2), "Shiny") pet(d, 3, animal("Desert", 3), "Gold")
+		trade.left(bot) data[bot] = nil
+		for _, p in ipairs(b.pets) do p.model:Destroy() end
 		d.tut = 1
 		ok("END", true)
 		return
