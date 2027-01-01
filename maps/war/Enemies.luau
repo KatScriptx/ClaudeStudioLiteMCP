@@ -39,7 +39,7 @@ local function eye(e) return e.root.Position + Vector3.new(0, 1.5, 0) end
 -- acting
 local LOW = {Stand = 0, Crouch = 1.6}
 local function stance(e, s) if e.stance ~= s then e.stance = s e.model:SetAttribute("Stance", s) end end
-local function aim(e, on) if e.aiming ~= on then e.aiming = on e.model:SetAttribute("Aiming", on) if not on then e.model:SetAttribute("Pitch", 0) end end end
+local function aim(e, on) if e.aiming ~= on then e.aiming = on if e.glint then e.glint.Enabled = on end e.model:SetAttribute("Aiming", on) if not on then e.model:SetAttribute("Pitch", 0) end end end
 local function pause(e, t, stop)
 	local last = os.clock() + t
 	while alive(e) and os.clock() < last do
@@ -54,9 +54,12 @@ local function halt(e) e.want, e.pace = Vector3.zero, 0 end
 local BODY = {AgentRadius = GRAY and 1.8 or 1.1, AgentHeight = 5, AgentCanJump = false}
 local wires = {}
 for _, w in GRAY and {} or room.Pass:GetChildren() do if w.Name == "Wire" then table.insert(wires, w) end end
+local town = not GRAY and workspace:FindFirstChild("Town") or nil
+local fences = {}
+if town and room.Pass:FindFirstChild("Town") then for _, w in room.Pass.Town:GetChildren() do if w.Name == "Fence" then table.insert(fences, w) end end end
 -- barbed wire: bullets go through it, people don't
 local function wired(a, b)
-	for _, w in wires do
+	for _, w in a.Z > 500 and fences or wires do
 		if (w.Position - a).Magnitude > w.Size.X / 2 + 12 + (b - a).Magnitude then continue end
 		local p, q = w.CFrame:PointToObjectSpace(a), w.CFrame:PointToObjectSpace(b)
 		local t0, t1 = 0, 1
@@ -170,6 +173,18 @@ end
 if not GRAY then
 	for _, p in room.Spots:GetChildren() do table.insert(spots, {key = p, at = p.Position, along = p.CFrame.RightVector, home = true}) end
 end
+local streets = {} -- the cover in the town
+if town then
+	for _, f in town:GetChildren() do
+		for _, p in f:GetChildren() do
+			if p:GetAttribute("Cover") then
+				for _, side in {-1, 1} do for _, x in {-0.3, 0, 0.3} do
+					table.insert(streets, {part = p, key = p, side = side, at = ground((p.CFrame * CFrame.new(x * p.Size.X, 0, side * (p.Size.Z / 2 + 1.7))).Position), home = true})
+				end end
+			end
+		end
+	end
+end
 -- another place behind the same wall
 local function shuffle(s)
 	if not s.part then return s.at + s.along * rng:NextNumber(-2, 2) end
@@ -189,7 +204,7 @@ local function choose(e, around)
 	local line = (me - danger * FLAT)
 	line = line.Magnitude > 1 and line.Unit or Vector3.zAxis
 	local head = danger + Vector3.new(0, 1, 0)
-	for _, s in spots do
+	for _, s in e.spots or spots do
 		local away = (s.at - danger) * FLAT
 		local d = away.Magnitude
 		if d < 20 or d > 150 or s.key == e.lastCover then continue end
@@ -223,9 +238,10 @@ local function fire(e)
 	local small = want ~= (head + chest) / 2 -- only a bit of you shows
 	local far = (want - from).Magnitude
 	local speed = (r.AssemblyLinearVelocity * FLAT).Magnitude
-	local chance = (E.Hit + math.min(e.streak, 3) * 0.05 - far / 800 - speed * E.HitMoving - (c:GetAttribute("Stance") == "Prone" and 0.12 or 0)) * E.Skill
+	local chance = (E.Hit + math.min(e.streak, 3) * 0.05 - far / 800 - speed * E.HitMoving - (c:GetAttribute("Stance") == "Prone" and 0.12 or 0)) * e.skill
 	if small then chance -= 0.1 end
 	if e.human.Health < 50 then chance -= 0.08 end
+	if e.town and workspace:GetServerTimeNow() - (c:GetAttribute("HurtAt") or 0) < 1.6 then chance *= 0.3 end -- you get a moment to find cover
 	local hits = rng:NextNumber() < math.clamp(chance, 0.06, 0.8)
 	if e.streak == 0 and far > E.Warning then hits = false end
 	e.streak += 1
@@ -250,7 +266,7 @@ local function fire(e)
 	local landed = human ~= nil and human.Health > 0
 	e.model:SetAttribute("LastShot", string.format("%s%s%s %s", hits and "aimed" or "missed", covered and " covered" or "", landed and " HIT" or "", landed and "" or hit and hit.Instance.Name or "air"))
 	if landed then
-		human:TakeDamage(E.Damage)
+		human:TakeDamage(e.damage)
 		who:SetAttribute("HurtAt", workspace:GetServerTimeNow())
 		War.Hurt:FireClient(Players:GetPlayerFromCharacter(who), from)
 	end
@@ -272,8 +288,8 @@ local function peek(e, s)
 	local scare = e.scares
 	local function scared() return e.scares ~= scare end
 	local home = e.root.Position
-	local out = s and rng:NextNumber() < 0.6 and corner(e, s)
-	local low = out and rng:NextNumber() < 0.45
+	local out = s and (s.peek or rng:NextNumber() < 0.6 and corner(e, s))
+	local low = out and not s.peek and rng:NextNumber() < 0.45
 	aim(e, true)
 	if out then go(e, out, 6.5, scared, true, low) else stance(e, "Stand") end
 	e.face = e.spot
@@ -283,7 +299,7 @@ local function peek(e, s)
 			what = "saw"
 			-- not seen for a moment while aiming: he keeps his sights there a bit longer
 			local lost
-			local broke = pause(e, between(E.AimTime) / E.Skill * (e.streak > 0 and 0.8 or 1), function()
+			local broke = pause(e, between(e.sniper and S.Town.SniperAim or E.AimTime) / e.skill * (e.streak > 0 and 0.8 or 1), function()
 				if e.sees then lost = nil else lost = lost or os.clock() end
 				return scared() or (lost and os.clock() - lost > 0.9)
 			end)
@@ -387,7 +403,8 @@ end
 local function wander(e)
 	aim(e, false)
 	local s
-	for _ = 1, 30 do s = spots[rng:NextInteger(1, #spots)] if s and s.home then break end end
+	local from = e.near or spots
+	for _ = 1, 30 do s = from[rng:NextInteger(1, math.max(#from, 1))] if s and s.home then break end end
 	local stop = function() return e.aware end
 	if s and s.home then
 		-- now and then he stops halfway and listens
@@ -438,7 +455,7 @@ local function duel(e)
 	while alive(e) do
 		e.face = e.spot
 		local lost
-		local t = between(E.AimTime) / E.Skill * math.clamp(far(e) / 40, 0.55, 1) * (e.streak > 0 and 0.8 or 1)
+		local t = between(E.AimTime) / e.skill * math.clamp(far(e) / 40, 0.55, 1) * (e.streak > 0 and 0.8 or 1)
 		pause(e, t, function()
 			e.face = e.spot
 			if e.sees then lost = nil else lost = lost or os.clock() end
@@ -533,7 +550,7 @@ local function fight(e)
 			pause(e, S.ReloadTime)
 			e.ammo = S.Magazine
 		end
-		local wait = between(E.HideTime) / E.Skill
+		local wait = between(E.HideTime) / e.skill
 		if os.clock() - e.scaredAt < 1.5 then wait += between(E.ScaredTime) end
 		-- you came around his wall: no more hiding there
 		local found = pause(e, math.max(wait, e.shotAt + S.BoltTime + 0.1 - os.clock()), function() return s and e.sees and not hides(s, e.spot) end)
@@ -561,19 +578,65 @@ local function fight(e)
 	end
 end
 
-local template = SS:WaitForChild("EnemySoldier")
-local function spawnOne(n)
-	local starts = room.EnemySpawns:GetChildren()
-	-- the start farthest from the players
-	local best, bestD
-	for _, s in starts do
-		local d = math.huge
-		for _, p in Players:GetPlayers() do local r = body(p) if r then d = math.min(d, (r.Position - s.Position).Magnitude) end end
-		d += rng:NextNumber(0, 25)
-		if not bestD or d > bestD then best, bestD = s, d end
+-- the window shooters and the sniper. They hide next to a window, step in front of it, shoot, and step away
+local function window(e) -- the window that looks at you, or a random one
+	local best, bestScore = nil, -math.huge
+	for _, s in e.posts do
+		local score = rng:NextNumber(0, 6) - (s.at - e.root.Position).Magnitude * 0.25
+		if e.aware then
+			local way = (e.spot - s.peek) * FLAT
+			score += way.Magnitude > 1 and way.Unit:Dot(s.out) * 20 or 0
+			if open(s.peek + Vector3.new(0, 4.5, 0), e.spot + Vector3.new(0, 1, 0)) then score += 40 end
+		elseif s.watch then score += 12 end
+		if score > bestScore then best, bestScore = s, score end
 	end
+	return best
+end
+local function hold(e)
+	if e.sees and far(e) < 15 and math.abs(e.spot.Y - e.root.Position.Y) < 7 then return fight(e) end -- you are in his room
+	if not e.aware then
+		local s = window(e)
+		go(e, s.peek, E.Walk * 0.8, function() return e.aware end)
+		local till = os.clock() + rng:NextNumber(4, 11)
+		while os.clock() < till and alive(e) and not e.aware do
+			e.face = e.root.Position + CFrame.Angles(0, rng:NextNumber(-0.75, 0.75), 0) * s.out * 30
+			pause(e, rng:NextNumber(1, 2.6), function() return e.aware end)
+		end
+		return
+	end
+	e.model:SetAttribute("Doing", "window")
+	local s = window(e)
+	if s ~= e.cover or ((s.at - e.root.Position) * FLAT).Magnitude > 1.6 then
+		e.cover = s
+		aim(e, false)
+		go(e, s.at, 11, nil, true, true)
+		if not alive(e) then return end
+	end
+	stance(e, "Crouch")
+	e.face = e.spot
+	if e.ammo < 1 then
+		War.Noise:FireAllClients("clip", e.model)
+		pause(e, S.ReloadTime)
+		e.ammo = S.Magazine
+	end
+	local wait = between(E.HideTime) / e.skill
+	if os.clock() - e.scaredAt < 1.5 then wait += between(E.ScaredTime) end
+	if pause(e, math.max(wait, e.shotAt + S.BoltTime + 0.2 - os.clock()), function() return e.sees and far(e) < 14 end) then return end
+	peek(e, s)
+	if alive(e) and os.clock() - e.seenAt > 16 then e.aware, e.streak, e.notice, e.face = false, 0, 0, nil end
+end
+-- somebody comes looking for you when nothing happens
+local function hunt(e)
+	e.hunt = false
+	e.model:SetAttribute("Doing", "hunt")
+	go(e, e.spot, E.Walk * 1.35, function() return e.sees or os.clock() - e.scaredAt < 0.3 end)
+end
+
+local template = SS:WaitForChild("EnemySoldier")
+-- place: where he stands up. more: what is different about him. gone: runs when he is dead
+local function soldier(name, place, more, rest, gone)
 	local m = template:Clone()
-	m.Name = "Enemy" .. n
+	m.Name = name
 	local human, root = m.Humanoid, m.HumanoidRootPart
 	human.BreakJointsOnDeath, human.RequiresNeck = false, false
 	-- only his body bumps into things, so he steps up stairs and edges
@@ -584,13 +647,14 @@ local function spawnOne(n)
 	for _, st in {"Climbing", "FallingDown", "Ragdoll", "Jumping", "Swimming"} do human:SetStateEnabled(Enum.HumanoidStateType[st], false) end
 	m:SetAttribute("Stance", "Stand")
 	m:SetAttribute("Helmet", true)
-	m:PivotTo(CFrame.new(best.Position + Vector3.new(0, 3.1, 0)) * CFrame.Angles(0, math.pi, 0))
+	m:PivotTo(place + Vector3.new(0, 3.1, 0))
 	Rifle.give(m, true)
 	m.Parent = folder
 	pcall(function() root:SetNetworkOwner(nil) end)
 	local now = os.clock()
 	local e = {bold = rng:NextNumber() < E.Bold, model = m, human = human, root = root, stance = "Stand", aiming = false, aware = false, sees = false, spot = root.Position, seenAt = now, spotSince = now, anchor = root.Position,
-		scares = 0, scaredAt = 0, want = Vector3.zero, pace = 0, vel = Vector3.zero, turn = 0, hip = 0, look = root.Orientation.Y / 180 * math.pi, sent = 99, sentAt = 0, clear = false, coverUntil = 0, sights = 0, dodgeAt = between(E.DodgeAfter), dodgeNext = 0, dodgeUntil = 0, dodge = Vector3.zero, sharp = 0, dip = 1, turnA = 0, glance = 0, glanceAt = 0, seed = rng:NextNumber(0, 500), streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0}
+		scares = 0, scaredAt = 0, want = Vector3.zero, pace = 0, vel = Vector3.zero, turn = 0, hip = 0, look = root.Orientation.Y / 180 * math.pi, sent = 99, sentAt = 0, clear = false, coverUntil = 0, sights = 0, dodgeAt = between(E.DodgeAfter), dodgeNext = 0, dodgeUntil = 0, dodge = Vector3.zero, sharp = 0, dip = 1, turnA = 0, glance = 0, glanceAt = 0, seed = rng:NextNumber(0, 500), streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0, skill = E.Skill, damage = E.Damage, sight = E.Sight, hear = E.Hear}
+	for k, x in more do e[k] = x end
 	table.insert(list, e)
 	local before = 100
 	human.HealthChanged:Connect(function(h)
@@ -604,17 +668,30 @@ local function spawnOne(n)
 		local foot = CFrame.new(ground(root.Position - Vector3.new(0, 2, 0))) * root.CFrame.Rotation
 		Tween:Create(root, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {CFrame = foot * CFrame.Angles(math.rad(88), 0, 0) * CFrame.new(0, 3, 0) + Vector3.new(0, 0.6, 0)}):Play()
 		for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.CanCollide = false end end
-		task.wait(E.Respawn)
+		if gone then task.spawn(gone) end
+		task.wait(rest)
 		m:Destroy()
-		spawnOne(n)
 	end)
 	task.spawn(function()
 		while alive(e) do
-			local ok, err = pcall(function() if e.aware then if not e.woke then e.woke, e.spotSince = true, os.clock() end fight(e) else e.woke = false wander(e) end end)
+			local ok, err = pcall(function() if e.aware then if not e.woke then e.woke, e.spotSince = true, os.clock() end end if e.asleep then pause(e, 1) elseif e.posts then hold(e) elseif e.hunt and not e.sees then hunt(e) elseif e.aware then fight(e) else e.woke = false wander(e) end end)
 			if not ok then warn("Enemy: " .. tostring(err)) task.wait(1) end
 			task.wait()
 		end
 	end)
+	return e
+end
+local function spawnOne(n)
+	local starts = room.EnemySpawns:GetChildren()
+	-- the start farthest from the players
+	local best, bestD
+	for _, s in starts do
+		local d = math.huge
+		for _, p in Players:GetPlayers() do local r = body(p) if r then d = math.min(d, (r.Position - s.Position).Magnitude) end end
+		d += rng:NextNumber(0, 25)
+		if not bestD or d > bestD then best, bestD = s, d end
+	end
+	soldier("Enemy" .. n, CFrame.new(best.Position) * CFrame.Angles(0, math.pi, 0), {}, E.Respawn, function() task.wait(E.Respawn) spawnOne(n) end)
 end
 
 -- what they see: 10 times a second
@@ -624,6 +701,12 @@ task.spawn(function()
 		local now = os.clock()
 		for _, e in list do
 			if not alive(e) then continue end
+			-- nobody close to the town: they don't have to think
+			if e.town then
+				e.asleep = true
+				for _, p in Players:GetPlayers() do local r = body(p) if r and (r.Position - e.root.Position).Magnitude < 420 then e.asleep = false end end
+				if e.asleep then continue end
+			end
 			local at, look = eye(e), (e.root.CFrame * CFrame.Angles(0, -e.glance, 0)).LookVector -- where the head points
 			local seen, seenD, seenSpot
 			for _, p in Players:GetPlayers() do
@@ -634,7 +717,7 @@ task.spawn(function()
 				-- close by he hears or feels you, also behind him. Sneaking helps
 				local st = c:GetAttribute("Stance")
 				local near = e.aware and 32 or (st == "Crouch" or st == "Prone") and 7 or (r.AssemblyLinearVelocity * FLAT).Magnitude > 14 and 30 or 16
-				if d > E.Sight or (d > near and (way * FLAT).Unit:Dot(look) < (e.aware and 0.1 or 0.35)) then continue end
+				if d > e.sight or (d > near and (way * FLAT).Unit:Dot(look) < (e.aware and 0.1 or 0.35)) then continue end
 				if open(at, head) or open(at, chest) then
 					if not seenD or d < seenD then seen, seenD, seenSpot = p, d, r.Position end
 				end
@@ -642,7 +725,7 @@ task.spawn(function()
 			if seen and not e.aware then
 				-- he needs a moment to notice you: longer when you are far or low
 				local st = seen.Character:GetAttribute("Stance")
-				e.notice += 0.1 * (st == "Prone" and 0.35 or st == "Crouch" and 0.6 or 1) * math.clamp(70 / seenD, 0.5, 2.5) * E.Skill
+				e.notice += 0.1 * (st == "Prone" and 0.35 or st == "Crouch" and 0.6 or 1) * math.clamp(70 / seenD, 0.5, 2.5) * e.skill
 				if e.notice >= 1 then e.aware = true end
 			elseif not seen then e.notice = math.max(0, e.notice - 0.03) end
 			e.sees = seen ~= nil and e.aware
@@ -659,8 +742,8 @@ task.spawn(function()
 				local way = (r.CFrame * CFrame.Angles(c:GetAttribute("Pitch") or 0, 0, 0)).LookVector
 				local to = e.root.Position - (r.Position + Vector3.new(0, 1.5, 0))
 				e.sights = way:Dot(to.Unit) > math.cos(math.atan2(2.6, to.Magnitude)) and e.sights + 0.1 or 0
-				if e.sights >= e.dodgeAt and now > e.dodgeNext then
-					e.sights, e.dodgeAt = 0, between(E.DodgeAfter) / E.Skill
+				if e.sights >= e.dodgeAt and now > e.dodgeNext and not e.posts then
+					e.sights, e.dodgeAt = 0, between(E.DodgeAfter) / e.skill
 					e.dodgeNext = now + between(E.DodgeRest)
 					if rng:NextNumber() < E.Dodge then
 						local right = (to * FLAT).Unit:Cross(Vector3.yAxis) * (rng:NextNumber() < 0.5 and -1 or 1)
@@ -758,10 +841,136 @@ SS:WaitForChild("WarShot").Event:Connect(function(player, from, to)
 		local k = math.clamp((head - from):Dot(line) / math.max(line:Dot(line), 0.01), 0, 1)
 		local close = (from + line * k - head).Magnitude
 		if close < 6 or (to - e.root.Position).Magnitude < 7 then e.scares += 1 e.scaredAt = os.clock() end
-		if (from - head).Magnitude < E.Hear and (not GRAY or from.X <= 22) then
+		if (from - head).Magnitude < e.hear and (not GRAY or from.X <= 22) then
 			if not e.sees then e.spot = from - Vector3.new(0, 1.5, 0) + Vector3.new(rng:NextNumber(-4, 4), 0, rng:NextNumber(-4, 4)) e.target = e.target or player e.seenAt = math.max(e.seenAt, os.clock() - 3) end
 			e.aware = true
 		end
 	end
 end)
 for i = 1, E.Count do task.delay(E.First, spawnOne, i) end
+
+-- The battle for the old town. Three groups: the east street, the square and the church. The screen looks at the attributes of Workspace.Town:
+-- Left (how many), Hint (where the last ones are) and Captured
+if town and town:FindFirstChild("Posts") then
+	local MID = Vector3.new(-500, 0, 1150)
+	local C = S.Town
+	local left = {}
+	local function posts(house) -- its windows, with a place next to each one to hide
+		local out = {}
+		for _, p in town.Posts:GetChildren() do
+			if p.Name ~= house then continue end
+			for _, side in {-1, 1} do
+				local function free(at) -- a floor under it and room for a soldier
+					local hit = workspace:Raycast(at + Vector3.new(0, 2, 0), Vector3.new(0, -3.5, 0), world)
+					if not hit or math.abs(hit.Position.Y - p.Position.Y) > 0.7 then return false end
+					local o = OverlapParams.new() o.FilterDescendantsInstances = {folder}
+					for _, x in workspace:GetPartBoundsInBox(CFrame.new(at + Vector3.new(0, 3.2, 0)), Vector3.new(1.7, 4, 1.7), o) do if x.CanCollide and x ~= workspace.Terrain then return false end end
+					return true
+				end
+				local hide = (p.CFrame * CFrame.new(side * 3, 0, 0.1)).Position
+				if free(p.Position) and free(hide) and open(p.Position + Vector3.new(0, 4.5, 0), p.Position + Vector3.new(0, 4.5, 0) + p.CFrame.LookVector * 9) then
+					table.insert(out, {key = p, at = hide, peek = p.Position, out = p.CFrame.LookVector, floor = p:GetAttribute("Floor")})
+				end
+			end
+		end
+		return out
+	end
+	local function count()
+		local n, hint = 0, {}
+		for _, l in left do n += 1 if not table.find(hint, l) then table.insert(hint, l) end end
+		town:SetAttribute("Hint", n <= 3 and table.concat(hint, ", ") or "")
+		town:SetAttribute("Left", n)
+		return n
+	end
+	local function captured()
+		town:SetAttribute("Captured", true)
+		local f = town:FindFirstChild("Flag")
+		if not f then return end
+		local function move(name, y, time) for _, p in f:GetChildren() do if p.Name == name then Tween:Create(p, TweenInfo.new(time, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {CFrame = p.CFrame + Vector3.new(0, y, 0)}):Play() end end end
+		move("Enemy", -20.5, 3)
+		task.wait(3.2)
+		for _, p in f:GetChildren() do if p.Name == "Enemy" then p.Transparency = 1 elseif p.Name == "Yours" then p.Transparency = 0 end end
+		move("Yours", 20.5, 4)
+	end
+	local nr = 0
+	local function add(place, more, hint)
+		nr += 1
+		local id = nr
+		more.town, more.skill, more.damage, more.sight, more.hear = true, C.Skill, C.Damage, more.sight or C.Sight, C.Hear
+		left[id] = hint
+		local e = soldier("Town" .. id, place, more, 30, function()
+			left[id] = nil
+			if count() == 0 then captured() end
+		end)
+		return e
+	end
+	local function guard(x, z, hint)
+		local home = ground(MID + Vector3.new(x, 14, z))
+		local all, near = {}, {}
+		for _, s in streets do
+			local d = ((s.at - home) * FLAT).Magnitude
+			if d < 85 then table.insert(all, s) end
+			if d < 45 then table.insert(near, s) end
+		end
+		add(CFrame.new(home) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), {spots = all, near = #near > 0 and near or all, guard = true}, hint)
+	end
+	-- a soldier in one of these houses. look: what his window should look at
+	local used = {}
+	local function shooter(houses, look, hint, sniper)
+		local best, bestScore, list
+		look = MID + Vector3.new(look[1], 13, look[2])
+		for _, h in houses do
+			if used[h] then continue end
+			local all = posts(h)
+			for _, p in all do
+				local way = (look - p.peek) * FLAT
+				local score = way.Unit:Dot(p.out) * 30 + rng:NextNumber(0, 25) + (p.floor == 1 and 12 or 0) + (open(p.peek + Vector3.new(0, 4.5, 0), look) and 30 or 0)
+				p.watch = way.Unit:Dot(p.out) > 0.5
+				if not best or score > bestScore then best, bestScore, list = p, score, all end
+			end
+		end
+		if not best then warn("no window for " .. hint) return end
+		used[best.key.Name] = true
+		local same = {} -- he stays on his floor
+		for _, p in list do if p.floor == best.floor then table.insert(same, p) end end
+		local e = add(CFrame.lookAt(best.peek, best.peek + best.out), {posts = same, spots = {}, sniper = sniper, sight = sniper and C.SniperSight or nil}, hint)
+		if sniper then
+			local g = Instance.new("BillboardGui")
+			g.Name, g.Size, g.LightInfluence, g.Enabled, g.StudsOffset, g.MaxDistance = "Glint", UDim2.fromScale(4.5, 4.5), 0, false, Vector3.new(0, 0.2, 0), 600
+			local i = Instance.new("ImageLabel")
+			i.BackgroundTransparency, i.Size, i.Image, i.ImageColor3, i.Parent = 1, UDim2.fromScale(1, 1), "rbxasset://textures/particles/sparkles_main.dds", Color3.fromRGB(255, 246, 214), g
+			g.Parent = e.model.Head
+			e.glint = g
+		end
+	end
+	refresh()
+	guard(112, -12, "the east street")
+	guard(88, -6, "the east street")
+	shooter({"HouseB 2", "HouseA 3"}, {170, -9}, "a house on the east street")
+	guard(14, -20, "the square")
+	guard(-14, 20, "the square")
+	shooter({"Inn 1", "HouseC 2"}, {50, -8}, "the houses at the square")
+	shooter({"HouseA 1", "HouseB 1", "Hall 1", "Bakery 1"}, {20, -6}, "the houses at the square")
+	guard(-70, -12, "the church")
+	shooter({"Church 1"}, {60, -8}, "the bell tower", true)
+	town:SetAttribute("Captured", false)
+	count()
+	-- quiet for too long: the closest guard comes looking for you
+	task.spawn(function()
+		local calm = 0
+		while not town:GetAttribute("Captured") do
+			task.wait(1)
+			local who, where
+			for _, p in Players:GetPlayers() do local r = body(p) if r and ((r.Position - MID) * FLAT).Magnitude < 240 then who, where = p, r.Position end end
+			local busy = who == nil
+			for _, e in list do if e.town and alive(e) and e.sees then busy = true end end
+			calm = busy and 0 or calm + 1
+			if calm > C.Hunt then
+				calm = 0
+				local best
+				for _, e in list do if e.town and e.guard and alive(e) and (not best or (e.root.Position - where).Magnitude < (best.root.Position - where).Magnitude) then best = e end end
+				if best then best.target, best.spot, best.seenAt, best.hunt = who, where, os.clock(), true end
+			end
+		end
+	end)
+end

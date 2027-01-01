@@ -92,6 +92,7 @@ local function build()
 	ground.FilterType, ground.FilterDescendantsInstances, ground.IgnoreWater = Enum.RaycastFilterType.Include, {T}, true
 	local function floor(p, y) local h = workspace:Raycast(Vector3.new(p.X, y + 60, p.Z), Vector3.new(0, -140, 0), ground) return h and h.Position.Y or y end
 	local town = Instance.new("Folder") town.Name = "Town"
+	local posts = new("Folder", {Name = "Posts"}, town)
 	local count, parts, boxes, off = {}, 0, 0, 0
 	local spots = {}
 	for i, q in D.places do
@@ -130,7 +131,7 @@ local function build()
 			local X, Y = s[4] and s[4][1] and v(s[4]) or Vector3.xAxis, s[5] and s[5][1] and v(s[5]) or Vector3.yAxis
 			local p = new(more.Truss and "TrussPart" or more.Wedge and "WedgePart" or "Part", {Name = s[1], Size = v(s[2]), CFrame = cf * CFrame.fromMatrix(v(s[3]), X, Y, X:Cross(Y)), Anchored = true, Transparency = 1, CastShadow = false, CanTouch = false}, (more.Truss or more.Wire) and pass or f)
 			p.Material = HARD[s[1]] or M.Brick
-			if more.Cover then p:SetAttribute("Cover", true) end
+			if more.Cover or s[1] == "LowWall" and s[2][1] == 8 then p:SetAttribute("Cover", true) end
 			boxes += 1
 		end
 		for _, l in d.lights do
@@ -144,6 +145,11 @@ local function build()
 			end
 			local p = new("Part", {Name = "Light", Size = Vector3.one * 0.2, CFrame = at, Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false}, f)
 			new("PointLight", {Color = Color3.fromRGB(255, 178, 100), Range = l[5], Brightness = 0.45}, p)
+		end
+		for _, w in d.posts do -- where somebody can shoot out of a window. It looks outside
+			local p, o = cf * v(w[1]), cf:VectorToWorldSpace(v(w[2]))
+			local b = new("Part", {Name = f.Name, Size = Vector3.new(1, 0.2, 1), CFrame = CFrame.lookAt(p, p + o), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false}, posts)
+			b:SetAttribute("Floor", w[3])
 		end
 		if k == "Sign" then
 			for _, side in {1, -1} do
@@ -166,7 +172,18 @@ local function build()
 		end
 		rest()
 	end
-	local start = AT + Vector3.new(36, 0, -6)
+	-- the flag on the square: theirs is up, yours waits at the bottom
+	local pole = AT + Vector3.new(-9, 0, -27)
+	pole = Vector3.new(pole.X, floor(pole, 9), pole.Z)
+	local flag = new("Folder", {Name = "Flag"}, town)
+	new("Part", {Name = "Pole", Shape = Enum.PartType.Cylinder, Size = Vector3.new(30, 0.5, 0.5), CFrame = CFrame.new(pole + Vector3.new(0, 14, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(96, 92, 84), Material = M.Metal, Anchored = true}, flag)
+	new("Part", {Name = "Foot", Size = Vector3.new(3, 1.4, 3), CFrame = CFrame.new(pole + Vector3.new(0, 0.3, 0)), Color = Color3.fromRGB(106, 109, 112), Material = M.Limestone, Anchored = true}, flag)
+	for _, c in {{"Enemy", 25.5, {104, 34, 34}, {30, 26, 26}}, {"Yours", 5, {44, 72, 104}, {196, 192, 178}}} do
+		local at = CFrame.new(pole + Vector3.new(3.6, c[2], 0))
+		local cloth = new("Part", {Name = c[1], Size = Vector3.new(6.6, 4, 0.12), CFrame = at, Color = Color3.fromRGB(table.unpack(c[3])), Material = M.Fabric, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = c[1] == "Yours" and 1 or 0}, flag)
+		new("Part", {Name = c[1], Size = Vector3.new(6.6, 1, 0.16), CFrame = at, Color = Color3.fromRGB(table.unpack(c[4])), Material = M.Fabric, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = cloth.Transparency}, flag)
+	end
+	local start = AT + Vector3.new(224, 0, -9)
 	start = Vector3.new(start.X, floor(start, 9) + 0.1, start.Z)
 	new("Part", {Name = "PlayerStart", Size = Vector3.new(4, 0.1, 2), CFrame = CFrame.lookAt(start, start + Vector3.new(-1, 0, 0.1)), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false}, town)
 	say("into the world")

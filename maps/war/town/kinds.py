@@ -20,6 +20,8 @@ def shell(w, d, floors, tone, tone2=None, doors=((0, 4.4, 8),), fronts=None, sid
             holes = [(u, winw, y0 + winh[0] - .5, y0 + winh[1] - .5) for u in want if all(abs(u - m) > (ww + winw) / 2 + 1.1 for m, ww, _ in dr)]
             tp = (lambda u, i=i: top(i, u)) if top else None
             f = wall(t, p, q, y0, y1, holes + [(m, ww, y0, y0 + hh) for m, ww, hh in dr], top=tp); fs.append((fl, i, f))
+            for m, ww, s, h in holes:
+                if not top: cur.setdefault("posts", []).append((tuple(f[0] + f[1] * m - f[2] * 2.3 + UP * y0), tuple(f[2]), fl))
             for m, ww, s, h in holes: window(f, m, ww, s, h, tp, shut if i != 1 or rng.random() < .7 else None, "woodD" if style == "timber" and fl else "stone")
             for m, ww, hh in dr:
                 if not tp or tp(m) > y0 + hh + .5: door(f, m, ww, hh, y0, leaf if rng.random() < .85 else None, steps=2)
@@ -161,6 +163,8 @@ for i in range(6):
 both("stone", "Altar", (0, 1, -20), (22, 1, 11)); both("stoneD", "Altar", (0, 3.2, -21.5), (8, 3.4, 3)); box("clothL", (0, 5, -21.5), (8.6, .2, 3.4)); box("gold", (0, 7, -22.4), (.35, 3.6, .3)); box("gold", (0, 7.6, -22.4), (1.9, .35, .3))
 for x in (-3, 3): tube("clothL", [(x, 5.1, -21.5), (x, 6.3, -21.5)], [.16, .16], 6); light((x, 6.8, -21), 14, .6); box("glow", (x, 6.5, -21.5), (.14, .35, .14))
 rubble(7, 1, 6, 46, "stone", 2.6, .5); planks_fallen(6, 1, 7, 4, .8)
+for sx, sz in ((0, 1), (0, -1), (1, 0), (-1, 0)):   # the bell windows, for the sniper
+    for u in (-3.5, 3.5): cur.setdefault("posts", []).append(((sx * 6 + abs(sz) * u, 44.5, tz + sz * 6 + abs(sx) * u), (sx, 0, sz), 9))
 # 8: two ruins
 def ruin(name, tone, seed, w, d, spec, floors=2, roofpart=None):
     kind(name); g = {i: jag(seed * 7 + i, *spec[i]) for i in range(4)}; Ls = (w, d - 2, w, d - 2)
@@ -254,7 +258,7 @@ for r in range(4):
     n = 6 - (r > 2); [sack((i - (n - 1) / 2) * 1.85 + (.9 if r % 2 and n == 6 else 0) * (1 if i < 5 else 0), .42 + r * .8, rng.uniform(-.1, .1), rng.uniform(-.1, .1)) for i in range(n)]
     if r < 2: [sack((i - 2.5) * 1.85 + .4, .42 + r * .8, -1.1, rng.uniform(-.12, .12)) for i in range(6)]
 solid("Bags", (11.4, 3.3, 1.3), (0, 1.6, 0), Cover=True); solid("Bags", (11, 1.6, 1.2), (0, .8, -1.1))
-kind("Blockade"); q = Matrix.Rotation(1.35, 3, Z); both("wood", "Junk", (-3, 2.2, 0), (4.5, .3, 3), (q @ X, q @ UP, Z)); crate(0, 0, 0, 2.8, .2); crate(3, .5, 0, 2.6, .6); barrel(5.4, 0); barrel(-5, -.6); planks_fallen(0, 0, 4, 3, 2); chair(1, 2.3, .5, 0, True); solid("Junk", (10, 2.4, 2), (0, 1.2, 0), Cover=True)
+kind("Blockade"); q = Matrix.Rotation(1.35, 3, Z); both("wood", "Junk", (-3, 2.2, 0), (4.5, .3, 3), (q @ X, q @ UP, Z)); crate(0, 0, 0, 2.8, .2); crate(3, .5, 0, 2.6, .6); barrel(5.4, 0); barrel(-5, -.6); planks_fallen(0, 0, 4, 3, 2); chair(1, 2.3, .5, 0, True); solid("Junk", (10, 3.1, 2), (0, 1.55, 0), Cover=True)
 kind("Rubble"); rubble(0, 0, 6, 60, "brick", 2.6, -.2); planks_fallen(0, 0, 4, 3, .8)
 kind("Grave"); both("stone", "Grave", (0, 1.4, 0), (2, 3.6, .5)); tube("stone", [(0, 3.1, -.25), (0, 3.1, .25)], [1.0, 1.0], 8); box("earth", (0, .1, 2.4), (2.2, .5, 4.6))
 kind("GraveX"); both("stoneD", "Grave", (0, 2, 0), (.6, 5, .5)); box("stoneD", (0, 3.4, 0), (2.4, .6, .5)); box("stoneD", (0, .2, 0), (1.6, .8, 1.2)); box("earth", (0, .1, 2.4), (2.2, .5, 4.6))

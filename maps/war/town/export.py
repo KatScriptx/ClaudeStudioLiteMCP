@@ -16,7 +16,8 @@ for k, d in KINDS.items():
         L.append('{"%s_%s_%d_%d_%d", %s, %s},' % (k, t, *TONES[t], T([(a + b) / 2 for a, b in zip(lo, hi)]), T([b - a for a, b in zip(lo, hi)])))
     foot[k] = (lo3, hi3); L.append("}, solids = {")
     for name, size, c, ax, more in d["solids"]: L.append('{"%s",%s,%s%s},' % (name, T(size), T(c), "" if not more and ax == ((1, 0, 0), (0, 1, 0)) else ",%s,%s%s" % (T(ax[0]), T(ax[1]), ",{%s}" % ",".join("%s=true" % m for m in more) if more else "")))
-    L.append("}, lights = {%s}}," % ",".join("{%s,%s,%s}" % (T(p), n(r), n(b)) for p, r, b in d["lights"]))
+    L.append("}, posts = {%s}," % ",".join("{%s,%s,%d}" % (T(p), T(o), f) for p, o, f in d.get("posts", [])))
+    L.append("lights = {%s}}," % ",".join("{%s,%s,%s}" % (T(p), n(r), n(b)) for p, r, b in d["lights"]))
 L.append("},\nplaces = {"); big = {"Hall", "Inn", "Church", "Bakery", "HouseA", "HouseB", "HouseC", "Cottage", "RuinA", "RuinB", "Barn", "Mill"}; worst = 0; PL = []
 for k, x, z, t, tint in P:
     if k in big:

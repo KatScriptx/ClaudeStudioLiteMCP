@@ -31,9 +31,16 @@ return {
 		Patience = 9, -- after this many seconds in one place he comes around the side
 		Lost = 7, -- after this long without seeing you he walks to where you were
 	},
+	-- the old town: who holds it. Skill and Damage are a bit lower than in the trench, because there are more of them
+	Town = {
+		Skill = 0.85, Damage = 40, Sight = 130, Hear = 85, -- Hear: who notices a shot, so the whole town doesn't come at once
+		SniperSight = 190, SniperAim = {1.5, 2.3}, -- seconds you see the glint of his scope before he shoots
+		Hunt = 40, -- seconds without a fight before somebody comes looking for you
+	},
 	Rain = 260, -- drops per second. Less is lighter for phones
 	Look = 0.45, AimLook = 0.2, -- touch: degrees the view turns for each pixel you slide. The player can change it with - and +
 	Sounds = { -- sound, volume, pitch
+		bell = {"rbxassetid://9113804189", 1.4, 0.9},
 		shot = {"rbxassetid://103104730555203", 1, 1},
 		bolt = {"rbxassetid://93265832279166", 0.8, 1},
 		boltClose = {"rbxassetid://133390161654321", 0.8, 1},
