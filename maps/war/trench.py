@@ -203,6 +203,8 @@ def exit_ramp(s, side):
     solid("Ramp", (2 * GAP + .6, 1, L + .6), s.P(0, W + RUN / 2, F / 2) - up * .5, (s.t, up, d))
     for i in range(11): box(g, rng.choice(("wood", "woodD", "woodL")), s.P(rng.uniform(-.1, .1), W + RUN * (i + .5) / 11, F * (1 - (i + .5) / 11)) + up * .08, (s.t, up, d), (3.1, .14, .62), .03)
     for k in (-1, 1):
+        q = [s.P(k * (GAP + .03), W, F), s.P(k * (GAP + .03), W + RUN + .2, .05), s.P(k * (GAP + .03), W, .1)]
+        faces(g, "mudW", q, [(0, 1, 2) if (q[1] - q[0]).cross(q[2] - q[0]).dot(s.t) * k < 0 else (2, 1, 0)])
         solid("RampWall", (.8, -F, RUN - .5), s.P(k * (GAP + .4), W + RUN / 2 + .3, F / 2), fr)
         for i in range(12):
             v = W + .5 + (RUN - 1.5) * (i + .5) / 12; y = F * (1 - (v - W) / RUN); box(g, rng.choice(("wood", "woodD", "woodL")), s.P(k * (GAP + .12), v, (y - .6 + .25) / 2 + rng.uniform(-.1, .12)), fr, (.24, .85 - y, .78), .02)
@@ -255,7 +257,8 @@ def near_trench(p): # distance outside the walls
     best = 99
     for s in segsAB:
         d = p - s.o; u, v = d.dot(s.t), d.dot(s.n); u = max(0, abs(u) - s.L / 2 - 1); best = min(best, hypot(u, max(0, abs(v) - W)))
-        if s.i == (2 if s in A else 2): pass
+    for s, _ in ramps:
+        d = p - s.o; u, v = d.dot(s.t), d.dot(s.n); best = min(best, hypot(max(0, abs(u) - GAP), max(0, v - W - RUN, W - v)))
     return best
 def height(x, z):
     p = V((x, 0, z)); h = noise.noise(V((x * .07, z * .07, 3))) * .7 + noise.noise(V((x * .23, z * .23, 9))) * .28 - .3
@@ -279,10 +282,27 @@ rects = [[s.P(-GAP, W, 0), s.P(-GAP, W + RUN, 0), s.P(GAP, W + RUN, 0), s.P(GAP,
 pts, edges = [], []
 for poly in outline + rects:
     b = len(pts); pts += [V((p.x, p.z)) for p in poly]; edges += [(b + i, b + (i + 1) % len(poly)) for i in range(len(poly))]
+# the ground is cut along lines beside the trenches, so the solid shape of a piece never covers a trench
+NEAR = RUN
+def limits(s, v): return s.ua(v), s.ub(v)
+for T in (A, B):
+    for f in (1, -1):
+        row = [s.P(s.ua(f * (W + NEAR)), f * (W + NEAR), 0) for s in T] + [T[-1].P(T[-1].ub(f * (W + NEAR)), f * (W + NEAR), 0)]
+        wall = [s.P(s.ua(f * W), f * W, 0) for s in T] + [T[-1].P(T[-1].ub(f * W), f * W, 0)]
+        for p, q in list(zip(row, row[1:])) + list(zip(row, wall)):
+            m = max(1, round((q - p).length / 2.2)); b = len(pts); pts += [V((p.x + (q.x - p.x) * i / m, p.z + (q.z - p.z) * i / m)) for i in range(m + 1)]; edges += [(b + i, b + i + 1) for i in range(m)]
+def strip(x, z):
+    for j, s in enumerate(segsAB):
+        d = V((x, 0, z)) - s.o; u, v = d.dot(s.t), d.dot(s.n)
+        if W - .01 < abs(v) < W + NEAR + .01:
+            a, b = limits(s, v)
+            if a - .01 <= u <= b + .01:
+                if any(r is s for r, _ in ramps) and v > 0: return "%d%s" % (j, "L" if u < 0 else "R")
+                return "%d%s" % (j, "F" if v > 0 else "B")
 def close(x, z):
     for s in segsAB:
         d = V((x, 0, z)) - s.o; u, v = d.dot(s.t), d.dot(s.n)
-        if abs(u) < s.L / 2 + 2 and (abs(abs(v) - W) < .7 or (abs(abs(u) - GAP) < .6 and W < v < W + RUN + .6)): return True
+        if abs(u) < s.L / 2 + 2 and (abs(abs(v) - W) < .7 or abs(abs(v) - W - NEAR) < .5 or (abs(abs(u) - GAP) < .6 and W < v < W + RUN + .6)): return True
     return False
 st = 2.3
 for i in range(int(212 / st)):
@@ -316,7 +336,7 @@ for t in tris:
         else: y = height(x, z)
         P.append((x, y, z))
     a, b, d = (V(p) for p in P); order = (0, 1, 2) if (b - a).cross(d - a).y > 0 else (0, 2, 1)
-    if kind == "ground": g, tone = "G%d%d" % (min(5, int((c.x + 106) / 35.4)), min(3, int((c.y + 88) / 44))), "mud"
+    if kind == "ground": g, tone = "G" + (strip(c.x, c.y) or "%dx%d" % (int((c.x + 106) / 17.7), int((c.y + 88) / 17.6)) if abs(c.x) < 82 and abs(c.y) < 68 else "out%d%d" % (c.x > 0, c.y > 0)), "mud"
     else: g, tone = chunk("A" if c.y > 0 else "B", c.x), "mudW"
     mesh.setdefault((g, tone), ([], []))[1].append(tuple(put(g, tone, (kind, t[i]), P[i]) for i in order))
 for s in (A[2], B[2]):  # mud floor of the dugouts
@@ -382,6 +402,9 @@ for (group, tone), (vv, fs) in mesh.items():
     if KEEP and group not in KEEP: continue
     if not fs: continue
     me = bpy.data.meshes.new("m"); me.from_pydata([(-p[0], p[2], p[1]) for p in vv], [], fs); me.validate(); me.update()
-    if tone in SMOOTH: me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    if group[0] == "G":
+        # the same light on both sides of a cut
+        e = .4; me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.normals_split_custom_set_from_vertices([V(((height(p[0] + e, p[2]) - height(p[0] - e, p[2])) / (2 * e), -(height(p[0], p[2] + e) - height(p[0], p[2] - e)) / (2 * e), 1)).normalized() for p in vv])
+    elif tone in SMOOTH: me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
     name = "%s_%s_%d_%d_%d" % (group, tone, *TONES[tone]); me.name = name
     bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, me))
