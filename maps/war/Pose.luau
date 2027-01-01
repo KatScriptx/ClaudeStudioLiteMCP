@@ -39,9 +39,9 @@ function Pose.solve(s)
 	-- the body
 	local yaw = rad(38) * aim * (1 - charge) + rad(52) * charge - rad(34) * push + rad(9) * swing * walk * (1 - aim) * (1 - charge)
 	yaw *= up
-	local lean = (rad(7) * walk + rad(13) * run) * (1 - aim * 0.8) + rad(20) * charge + rad(22) * push + rad(24) * crouch * (1 - aim * 0.6) + rad(5) * aim + breath * rad(1) * (1 - walk)
+	local lean = s.leanF + (rad(7) * walk + rad(13) * run) * (1 - aim * 0.8) + rad(20) * charge + rad(22) * push + rad(24) * crouch * (1 - aim * 0.6) + rad(5) * aim + breath * rad(1) * (1 - walk)
 	lean = lean * up - rad(16) * s.flinch * up
-	local roll = (rad(3) * swing * walk + s.flinch * rad(9) * s.side) * up
+	local roll = (s.leanR + rad(3) * swing * walk + s.flinch * rad(9) * s.side) * up
 	local bob = abs(lift) * mix(0.1, 0.26, run) * walk - 0.08 * walk - crouch * 0.1 - push * 0.35
 	local M = CFrame.new(0, bob * up - 0.35 * prone, -(0.5 * charge + 1.5 * push) * up + 0.3 * s.flinch) * A(-lean - rad(86) * prone, 0, 0) * A(0, -yaw, 0) * A(0, 0, roll)
 	local Rt = M.Rotation
@@ -49,7 +49,7 @@ function Pose.solve(s)
 
 	-- the head looks where the soldier looks, and lies on the rifle when aiming
 	local look = s.pitch * up
-	local turn = (sin(t * 0.7) * rad(26) * crouch + sin(t * 0.9) * rad(7)) * (1 - aim) * (1 - charge) * (1 - walk)
+	local turn = -s.glance * (1 - aim) * (1 - charge)
 	local H = A(look - rad(10) * charge + rad(8) * aim * -1, turn, 0) * A(0, 0, -rad(13) * aim)
 	local N = dead > 0 and A(rad(-12), rad(38), rad(14)) or (prone > 0.5 and back * A(0, 0, 0) or back * H)
 	N += V(0.05 * aim, -0.05 * aim - 0.12 * crouch, -0.1 * charge - 0.12 * crouch)
@@ -74,7 +74,7 @@ function Pose.solve(s)
 	if dead > 0 then RA, LA = RA:Lerp(A(rad(-8), 0, rad(58)), dead), LA:Lerp(A(rad(-6), 0, rad(-96)), dead) end
 
 	-- the legs stay under the soldier when the body turns or leans. The one in the air gets lifted
-	local stand = back * A(0, -yaw * 0.55 * (1 - walk), 0)
+	local stand = back * A(0, -yaw * 0.55 * (1 - walk) - s.heading * 0.85, 0)
 	local big = rad(mix(30, 47, run)) * walk
 	local function leg(side)
 		local k = swing * side
@@ -93,5 +93,5 @@ function Pose.solve(s)
 	return {R = joint(FLAT, M), N = joint(FLAT, N), RS = joint(RIGHT, RA), LS = joint(LEFT, LA), RH = joint(RIGHT, leg(1)), LH = joint(LEFT, leg(-1)), G = Pose.Base:Inverse() * G}
 end
 -- a soldier who does nothing
-function Pose.rest() return {aim = 0, run = 0, walk = 0, crouch = 0, prone = 0, charge = 0, push = 0, dead = 0, phase = 0, t = 0, pitch = 0, flinch = 0, side = 1, bolt = 0, load = 0, slide = 0} end
+function Pose.rest() return {aim = 0, run = 0, walk = 0, crouch = 0, prone = 0, charge = 0, push = 0, dead = 0, leanF = 0, leanR = 0, glance = 0, heading = 0, phase = 0, t = 0, pitch = 0, flinch = 0, side = 1, bolt = 0, load = 0, slide = 0} end
 return Pose

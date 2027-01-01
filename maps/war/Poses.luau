@@ -36,6 +36,17 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 		local speed = c:GetAttribute("Dead") and 0 or Vector3.new(v.X, 0, v.Z).Magnitude
 		local stance = c:GetAttribute("Stance")
 		local function go(name, want, fast) s[name] += (want - s[name]) * (1 - exp(-dt * fast)) end
+		-- which way he moves, seen from his body. Backwards the legs go the other way around
+		local flatV = e.root.CFrame:VectorToObjectSpace(Vector3.new(v.X, 0, v.Z))
+		local head, back = speed > 1 and math.atan2(flatV.X, -flatV.Z) or 0, 1
+		if math.abs(head) > 1.75 then back, head = -1, head - math.sign(head) * pi end
+		go("heading", head, 9)
+		-- he leans into starting, braking and turning
+		e.smooth = (e.smooth or flatV):Lerp(flatV, 1 - exp(-dt * 5))
+		local push = flatV - e.smooth
+		go("leanF", clamp(-push.Z * 0.035, -0.3, 0.3), 9)
+		go("leanR", clamp(-push.X * 0.035, -0.28, 0.28), 9)
+		go("glance", c:GetAttribute("Glance") or 0, 5)
 		local charging = c:GetAttribute("Charging") and 1 or 0
 		s.t += dt
 		go("walk", clamp(speed / 5, 0, 1), 10)
@@ -48,7 +59,7 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 		go("pitch", c:GetAttribute("Pitch") or 0, 14)
 		-- the steps fit the speed, so the feet don't slide
 		local before = math.floor(s.phase / pi)
-		s.phase += speed * dt * (1.15 - 0.33 * s.run)
+		s.phase += back * speed * dt * (1.15 - 0.33 * s.run)
 		if e.sound and speed > 2 and math.floor(s.phase / pi) ~= before then
 			e.sound.Volume = clamp(speed / 15, 0.25, 1) * 0.8
 			e.sound.TimePosition = 0

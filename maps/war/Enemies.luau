@@ -35,7 +35,7 @@ local function eye(e) return e.root.Position + Vector3.new(0, 1.5, 0) end
 
 -- acting
 local LOW = {Stand = 0, Crouch = 1.6}
-local function stance(e, s) if e.stance ~= s then e.stance = s e.model:SetAttribute("Stance", s) e.human.HipHeight = -LOW[s] end end
+local function stance(e, s) if e.stance ~= s then e.stance = s e.model:SetAttribute("Stance", s) end end
 local function aim(e, on) if e.aiming ~= on then e.aiming = on e.model:SetAttribute("Aiming", on) if not on then e.model:SetAttribute("Pitch", 0) end end end
 local function pause(e, t, stop)
 	local last = os.clock() + t
@@ -45,32 +45,77 @@ local function pause(e, t, stop)
 	end
 	return not alive(e)
 end
--- Walks or runs there, around walls. Gives back true when he arrived
-local function go(e, goal, speed, stop)
-	e.face = nil
-	e.human.AutoRotate = true
-	stance(e, "Stand")
-	local hurt = e.human.Health < 50 and 0.8 or 1
-	e.human.WalkSpeed = speed * hurt
-	local path = PFS:CreatePath({AgentRadius = 1.8, AgentHeight = 5, AgentCanJump = false})
-	local ok = pcall(path.ComputeAsync, path, e.root.Position, goal)
-	local points = ok and path.Status == Enum.PathStatus.Success and path:GetWaypoints() or {{Position = goal}}
-	for i = (#points > 1 and 2 or 1), #points do
-		local at = points[i].Position
-		local best, since = math.huge, os.clock()
-		while alive(e) do
-			local left = ((at - e.root.Position) * FLAT).Magnitude
-			if left < (i == #points and 0.8 or 1.6) then break end
-			if left < best - 0.3 then best, since = left, os.clock() end
-			if os.clock() - since > 1.2 then e.human:MoveTo(e.root.Position) return false end -- stuck
-			if stop and stop() then e.human:MoveTo(e.root.Position) return false end
-			e.human:MoveTo(at)
-			task.wait(0.05)
-		end
-		if not alive(e) then return false end
+-- Moving: the thinking part only says where to (e.want) and how fast (e.pace). The driver at the end gives him weight:
+-- he speeds up, slows down and turns little by little
+local function halt(e) e.want, e.pace = Vector3.zero, 0 end
+local function clear(a, b) -- wide enough for his shoulders
+	return workspace:Spherecast(a - Vector3.new(0, 1.2, 0), 1.1, (b - a) * FLAT, world) == nil
+end
+-- A place on the route some studs further than where he is, so he cuts corners in a curve
+local function ahead(points, at, index, reach)
+	local from = at
+	for i = index, #points do
+		local to = points[i]
+		local d = ((to - from) * FLAT).Magnitude
+		if d >= reach then return from + (to - from).Unit * reach end
+		reach -= d
+		from = to
 	end
-	e.human:MoveTo(e.root.Position)
-	return true
+	return points[#points]
+end
+-- Goes there, around walls. Gives back true when he arrived. watch: keeps his eyes on you while he moves
+local function go(e, goal, speed, stop, watch, low)
+	e.face = watch and e.spot or nil
+	stance(e, low and "Crouch" or "Stand")
+	local start = e.root.Position
+	local points = {goal}
+	if ((start - goal) * FLAT).Magnitude > 7 or not clear(start, goal) then
+		local path = PFS:CreatePath({AgentRadius = 1.8, AgentHeight = 5, AgentCanJump = false})
+		local ok = pcall(path.ComputeAsync, path, start, goal)
+		if ok and path.Status == Enum.PathStatus.Success then
+			points = {}
+			for i, w in path:GetWaypoints() do if i > 1 then table.insert(points, w.Position) end end
+			if #points == 0 then points = {goal} end
+		end
+	end
+	local hurt = e.human.Health < 50 and 0.82 or 1
+	local index, best, since = 1, math.huge, os.clock()
+	local rush, rushAt = rng:NextNumber(0.85, 1.08), os.clock() + rng:NextNumber(0.7, 1.8) -- the speed is never the same for long
+	local scare, jink, jinkAt = e.scares, 0, 0
+	local arrived = false
+	while alive(e) do
+		local at = e.root.Position
+		while index < #points and ((points[index] - at) * FLAT).Magnitude < 3 do index += 1 end
+		local left, from = 0, at
+		for i = index, #points do left += ((points[i] - from) * FLAT).Magnitude from = points[i] end
+		if left < 0.9 then arrived = true break end
+		if left < best - 0.4 then best, since = left, os.clock() end
+		if os.clock() - since > 1.5 then break end -- stuck
+		if stop and stop() then break end
+		local now = os.clock()
+		if now > rushAt then rush, rushAt = rng:NextNumber(0.78, 1.1), now + rng:NextNumber(0.5, 1.7) end
+		-- a bullet close by: he swerves
+		if e.scares ~= scare then scare, jink, jinkAt, rush = e.scares, rng:NextNumber() < 0.5 and -1 or 1, now + rng:NextNumber(0.35, 0.7), 1.15 end
+		local reach = math.min(left, speed > 10 and 6.5 or 3.5)
+		local aimAt = ahead(points, at, index, reach)
+		while reach > 1.5 and not clear(at, aimAt) do reach *= 0.55 aimAt = ahead(points, at, index, reach) end
+		local way = (aimAt - at) * FLAT
+		way = way.Magnitude > 0.05 and way.Unit or e.want
+		-- nobody runs in a straight line
+		local free = math.clamp((left - 5) / 8, 0, 1)
+		local turn = math.noise(now * 0.55, e.seed) * 0.55 * free
+		if now < jinkAt then turn += jink * 0.75 * free end
+		local other = CFrame.Angles(0, turn, 0) * way
+		if clear(at, at + other * 4) then way = other end
+		-- slower before a sharp corner and at the end
+		local later = (ahead(points, aimAt, math.min(index + 1, #points), 5) - aimAt) * FLAT
+		local bend = later.Magnitude > 1 and way.Magnitude > 0.5 and math.clamp(1.15 - math.acos(math.clamp(later.Unit:Dot(way), -1, 1)) * 0.42, 0.55, 1) or 1
+		e.want = way
+		e.pace = speed * hurt * rush * bend * math.clamp(left / (speed * 0.42), 0.3, 1)
+		task.wait(0.05)
+	end
+	halt(e)
+	return arrived
 end
 
 -- cover: every spot behind a low wall where he is hidden when he crouches, and can shoot when he stands up
@@ -78,7 +123,7 @@ local spots = {}
 for _, p in room:GetChildren() do
 	if p:GetAttribute("Cover") then
 		for _, side in {-1, 1} do for _, x in {-0.3, 0, 0.3} do
-			table.insert(spots, {part = p, at = (p.CFrame * CFrame.new(x * p.Size.X, 0, side * (p.Size.Z / 2 + 1.7))).Position * FLAT})
+			table.insert(spots, {part = p, side = side, at = (p.CFrame * CFrame.new(x * p.Size.X, 0, side * (p.Size.Z / 2 + 1.7))).Position * FLAT})
 		end end
 	end
 end
@@ -135,13 +180,26 @@ local function fire(e)
 	end
 end
 
--- Stands up, looks, aims and shoots. Gives back what happened
-local function peek(e)
+-- Where he can look around the end of his wall, or nothing
+local function corner(e, s)
+	local p, best, bestD = s.part, nil, 9
+	for _, x in {-1, 1} do
+		local at = (p.CFrame * CFrame.new(x * (p.Size.X / 2 + 1.5), 0, s.side * (p.Size.Z / 2 + 1.1))).Position * FLAT
+		local d = (at - e.root.Position * FLAT).Magnitude
+		if d < bestD and open(at + Vector3.new(0, 3, 0), e.spot + Vector3.new(0, 1, 0)) then best, bestD = at, d end
+	end
+	return best
+end
+-- Looks out, aims and shoots: over the wall, or with a step around its end. Gives back what happened
+local function peek(e, s)
 	local scare = e.scares
 	local function scared() return e.scares ~= scare end
-	stance(e, "Stand")
-	e.face = e.spot
+	local home = e.root.Position
+	local out = s and rng:NextNumber() < 0.6 and corner(e, s)
+	local low = out and rng:NextNumber() < 0.45
 	aim(e, true)
+	if out then go(e, out, 6.5, scared, true, low) else stance(e, "Stand") end
+	e.face = e.spot
 	local what = "nothing"
 	if pause(e, between(E.LookTime), function() return scared() or e.sees end) and not scared() and alive(e) then
 		repeat
@@ -155,14 +213,22 @@ local function peek(e)
 			if broke or not e.sees then break end
 			fire(e)
 			what = "shot"
-			-- a brave soldier stays up and works the bolt there
+			-- a brave soldier stays out, and moves a few steps sideways while he works the bolt
 			local stay = e.ammo > 0 and rng:NextNumber() < E.Brave
-			if stay then pause(e, S.BoltTime + 0.15, scared) end
+			if stay then
+				local away = (e.root.Position - e.spot) * FLAT
+				local to = e.root.Position + (away.Magnitude > 1 and away.Unit:Cross(Vector3.yAxis) * rng:NextNumber(2, 5) * (rng:NextNumber() < 0.5 and -1 or 1) or Vector3.zero)
+				if clear(e.root.Position, to) then go(e, to, 5.5, scared, true, low) end
+				e.face = e.spot
+				pause(e, math.max(0.1, e.shotAt + S.BoltTime + 0.15 - os.clock()), scared)
+			end
 		until not stay or scared() or not alive(e)
 	end
 	if scared() then what = "scared" end
 	aim(e, false)
+	if out and alive(e) then go(e, home, what == "scared" and 13 or 8, nil, true, what ~= "scared") end
 	stance(e, "Crouch")
+	e.face = e.spot
 	return what
 end
 
@@ -175,8 +241,11 @@ local function charge(e)
 	War.Noise:FireAllClients("yell", e.model)
 	if pause(e, 0.55) then return end
 	e.face = nil
-	e.human.AutoRotate = true
-	e.human.WalkSpeed = E.ChargeSpeed
+	local function run(goal, free)
+		local way = (goal - e.root.Position) * FLAT
+		if way.Magnitude < 0.1 then return end
+		e.want, e.pace = CFrame.Angles(0, math.noise(os.clock() * 0.9, e.seed) * 0.8 * free, 0) * way.Unit, E.ChargeSpeed
+	end
 	e.model:SetAttribute("Charging", true)
 	local last, path, step, asked = os.clock() + 7, nil, 2, 0
 	local best, since = math.huge, os.clock()
@@ -185,11 +254,13 @@ local function charge(e)
 		if not r then break end
 		local to = r.Position
 		local d = ((to - e.root.Position) * FLAT).Magnitude
-		if d < 5 and math.abs(to.Y - e.root.Position.Y) < 5 then
+		if d < 5.5 and math.abs(to.Y - e.root.Position.Y) < 5 then
+			e.pace = 9
 			e.model:SetAttribute("Stab", os.clock())
 			War.Noise:FireAllClients("stab", e.model)
 			task.wait(0.16)
 			local again = body(e.target)
+			halt(e)
 			if alive(e) and again and ((again.Position - e.root.Position) * FLAT).Magnitude < 6.5 then
 				c:FindFirstChildOfClass("Humanoid"):TakeDamage(E.Stab)
 				War.Hurt:FireClient(e.target, e.root.Position)
@@ -198,7 +269,7 @@ local function charge(e)
 			last = os.clock() -- one stab, then he backs off to cover
 			break
 		end
-		if open(e.root.Position, to) then path = nil e.human:MoveTo(to)
+		if open(e.root.Position, to) and clear(e.root.Position, to) then path = nil run(to, math.clamp((d - 12) / 20, 0, 1))
 		else
 			if not path or os.clock() - asked > 1 then
 				asked = os.clock()
@@ -208,13 +279,13 @@ local function charge(e)
 			end
 			while path[step] and ((path[step].Position - e.root.Position) * FLAT).Magnitude < 2 do step += 1 end
 			if not path[step] then break end
-			e.human:MoveTo(path[step].Position)
+			run(path[step].Position, 0)
 		end
 		if d < best - 0.5 then best, since = d, os.clock() end
 		if os.clock() - since > 2.5 then break end
 		task.wait(0.05)
 	end
-	if alive(e) then e.model:SetAttribute("Charging", false) e.human:MoveTo(e.root.Position) end
+	if alive(e) then e.model:SetAttribute("Charging", false) halt(e) end
 end
 -- a good moment: you are hurt, you reload, or you hide too long in one place
 local function wantsCharge(e)
@@ -230,8 +301,17 @@ local function wander(e)
 	aim(e, false)
 	local s = spots[rng:NextInteger(1, #spots)]
 	local stop = function() return e.aware end
-	if s and s.at.Z < -40 then go(e, s.at, E.Walk, stop) end
-	pause(e, rng:NextNumber(1, 3), stop)
+	if s and s.at.Z < -40 then
+		-- now and then he stops halfway and listens
+		local mid = rng:NextNumber() < 0.5 and os.clock() + rng:NextNumber(1.5, 4)
+		go(e, s.at, E.Walk * rng:NextNumber(0.8, 1.1), function() return e.aware or (mid and os.clock() > mid) end)
+		if mid and not e.aware and alive(e) then
+			e.face = e.root.Position + Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-0.3, 1)).Unit * 20
+			pause(e, rng:NextNumber(0.7, 1.8), stop)
+			if not e.aware then go(e, s.at, E.Walk, stop) end
+		end
+	end
+	pause(e, rng:NextNumber(0.6, 2.6), stop)
 end
 local function search(e)
 	aim(e, true)
@@ -240,7 +320,7 @@ local function search(e)
 	if there then
 		for _ = 1, 3 do
 			e.face = e.root.Position + Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit * 20
-			if pause(e, 0.9, function() return e.sees end) then return end
+			if pause(e, rng:NextNumber(0.5, 1.4), function() return e.sees end) then return end
 		end
 	end
 	aim(e, false)
@@ -259,7 +339,17 @@ local function fight(e)
 	if s then
 		e.cover, e.lastCover = s, s.part
 		if camping then e.spotSince = os.clock() end
-		if not go(e, s.at, E.Run) then pause(e, 0.2) return end
+		-- on a long way he may stop low for a look at you, and then run on
+		local far = (s.at - e.root.Position * FLAT).Magnitude
+		local look = far > 30 and rng:NextNumber() < 0.45 and os.clock() + rng:NextNumber(0.7, 1.4)
+		local there = go(e, s.at, E.Run, function() return look and os.clock() > look end)
+		if look and not there and alive(e) then
+			stance(e, "Crouch")
+			e.face = e.spot
+			pause(e, rng:NextNumber(0.35, 0.9), function() return os.clock() - e.scaredAt < 0.2 end)
+			there = go(e, s.at, E.Run)
+		end
+		if not there then pause(e, 0.2) return end
 		stance(e, "Crouch")
 		e.face = e.spot
 	else
@@ -279,8 +369,16 @@ local function fight(e)
 		pause(e, math.max(wait, e.shotAt + S.BoltTime + 0.1 - os.clock()))
 		if not alive(e) then return end
 		-- you came around his cover
+		-- along the wall to another place, so you never know where he comes up
+		if s and rng:NextNumber() < 0.6 then
+			local w = s.part.Size.X / 2 - 0.8
+			go(e, (s.part.CFrame * CFrame.new(rng:NextNumber(-w, w), 0, s.side * (s.part.Size.Z / 2 + 1.7))).Position * FLAT, 5, nil, true, true)
+			e.face = e.spot
+			if not alive(e) then return end
+		end
 		if s and e.sees and open(eye(e) - Vector3.new(0, 0.3, 0), e.spot) then peek(e) return end
-		local what = peek(e)
+		local what = peek(e, s)
+		if what == "shot" and rng:NextNumber() < 0.25 then return end -- shot and gone
 		if what == "nothing" then
 			blind += 1
 			if blind >= 2 then
@@ -311,6 +409,7 @@ local function spawnOne(n)
 	human.BreakJointsOnDeath, human.RequiresNeck = false, false
 	human.MaxHealth, human.Health = 100, 100
 	human.JumpPower = 0
+	human.AutoRotate = false
 	for _, st in {"Climbing", "FallingDown", "Ragdoll", "Jumping", "Swimming"} do human:SetStateEnabled(Enum.HumanoidStateType[st], false) end
 	m:SetAttribute("Stance", "Stand")
 	m:PivotTo(CFrame.new(best.Position + Vector3.new(0, 3.1, 0)) * CFrame.Angles(0, math.pi, 0))
@@ -319,7 +418,7 @@ local function spawnOne(n)
 	pcall(function() root:SetNetworkOwner(nil) end)
 	local now = os.clock()
 	local e = {model = m, human = human, root = root, stance = "Stand", aiming = false, aware = false, sees = false, spot = root.Position, seenAt = now, spotSince = now, anchor = root.Position,
-		scares = 0, scaredAt = 0, streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0}
+		scares = 0, scaredAt = 0, want = Vector3.zero, pace = 0, vel = Vector3.zero, turn = 0, hip = 0, glance = 0, glanceAt = 0, seed = rng:NextNumber(0, 500), streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0}
 	table.insert(list, e)
 	local before = 100
 	human.HealthChanged:Connect(function(h)
@@ -382,17 +481,44 @@ task.spawn(function()
 		task.wait(0.1)
 	end
 end)
--- turning to where he looks
+-- the driver: gives his moves weight
 game:GetService("RunService").Heartbeat:Connect(function(dt)
+	dt = math.min(dt, 0.1)
 	for _, e in list do
-		if not (e.face and alive(e)) then continue end
-		local to = e.sees and e.aiming and e.target and body(e.target) and e.target.Character.HumanoidRootPart.Position or e.face
-		local way = (to - e.root.Position) * FLAT
-		if way.Magnitude < 1 then continue end
-		e.human.AutoRotate = false
-		e.root.CFrame = e.root.CFrame:Lerp(CFrame.lookAt(e.root.Position, e.root.Position + way), 1 - math.exp(-dt * 7))
-		if e.aiming then
-			local pitch = math.atan2(to.Y - e.root.Position.Y, way.Magnitude)
+		if not alive(e) then continue end
+		-- speeding up takes a moment, braking is a bit faster
+		local goal = e.want * e.pace
+		e.vel = e.vel:Lerp(goal, 1 - math.exp(-dt * (goal.Magnitude < e.vel.Magnitude and 7.5 or 4.6)))
+		local speed = e.vel.Magnitude
+		if speed > 0.35 then e.human.WalkSpeed = speed e.human:Move(e.vel.Unit) else e.human:Move(Vector3.zero) end
+		-- down and up little by little
+		e.hip += (LOW[e.stance] - e.hip) * (1 - math.exp(-dt * 8))
+		if math.abs(e.human.HipHeight + e.hip) > 0.01 then e.human.HipHeight = -e.hip end
+		-- turning: starts slow, gets faster, ends soft
+		local to = e.face and (e.sees and e.aiming and e.target and body(e.target) or e.face)
+		if typeof(to) == "Instance" then to = to.Position end
+		local way = to and (to - e.root.Position) * FLAT or e.vel
+		if way.Magnitude > 1 then
+			local l = e.root.CFrame.LookVector
+			local off = math.atan2(l.X * way.Z - l.Z * way.X, l.X * way.X + l.Z * way.Z) -- how far he still has to turn, to the right
+			e.turn = math.clamp(e.turn + (off * 95 - e.turn * 17) * dt, -8, 8)
+		else e.turn *= math.exp(-dt * 10) end
+		if math.abs(e.turn) > 0.01 then e.root.CFrame *= CFrame.Angles(0, -e.turn * dt, 0) end
+		-- the head looks at you while he runs somewhere else, or around when he is calm
+		e.glanceAt -= dt
+		if e.glanceAt < 0 then
+			e.glanceAt = 0.15
+			local g = math.noise(os.clock() * 0.35, e.seed + 50) * 1.6
+			if e.aware then
+				local d = e.root.CFrame:PointToObjectSpace(e.spot)
+				g = math.atan2(d.X, -d.Z)
+				if math.abs(g) > 2 then g = 0 end
+			end
+			g = math.clamp(g, -1.15, 1.15)
+			if math.abs(g - e.glance) > 0.08 then e.glance = g e.model:SetAttribute("Glance", g) end
+		end
+		if e.aiming and to then
+			local pitch = math.atan2(to.Y - e.root.Position.Y, math.max(way.Magnitude, 1))
 			if math.abs((e.model:GetAttribute("Pitch") or 0) - pitch) > 0.02 then e.model:SetAttribute("Pitch", pitch) end
 		end
 	end
