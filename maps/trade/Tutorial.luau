@@ -27,7 +27,7 @@ local function build()
 	make("UIStroke", {Thickness = 3, Color = INK}, label)
 	make("UITextSizeConstraint", {MaxTextSize = 24}, label)
 	-- points at the big button
-	point = make("TextLabel", {BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(60, 50), Text = "▼", TextScaled = true, TextColor3 = Color3.fromHex("FFD23A"), Font = Enum.Font.GothamBlack, Visible = false}, gui)
+	point = make("TextLabel", {BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(110, 84), Text = "▼", TextScaled = true, TextColor3 = Color3.fromHex("FFD23A"), Font = Enum.Font.GothamBlack, Visible = false}, gui)
 	make("UIStroke", {Thickness = 4, Color = INK}, point)
 	-- the arrow in the world, made of blocks
 	marker = make("Folder", {Name = "TutorialArrow"}, workspace)
@@ -63,7 +63,7 @@ local away = CFrame.new(0, -400, 0)
 Run.RenderStepped:Connect(function()
 	if not (gui and now) then return end
 	local t = os.clock()
-	point.Position = UDim2.new(0.5, 0, 0.84, -76 - math.abs(math.sin(t * 5)) * 14)
+	point.Position = UDim2.new(0.5, 0, 0.84, -60 - math.abs(math.sin(t * 5)) * 14)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local show = now.at and root
 	local cam = workspace.CurrentCamera.CFrame.Position

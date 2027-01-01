@@ -2,7 +2,7 @@ t=open('../TrapServer.luau').read()
 def one(a,b):
     global t
     assert t.count(a)==1,(t.count(a),a[:100]); t=t.replace(a,b)
-one('GetDataStore("TrapAPet_1")','GetDataStore("TrapAPet_Test10")')
+one('GetDataStore("TrapAPet_1")','GetDataStore("TrapAPet_Test11")')
 t=t.replace('remote:FireClient(','TESTFIRE(')
 one('local map = workspace:FindFirstChild("TrapMap")','local function TESTFIRE(p, ...) if typeof(p) == "Instance" then remote:FireClient(p, ...) end end\nlocal map = workspace:FindFirstChild("TrapMap")')
 one('send = function(event, player, ...) event:FireClient(player, ...) end','send = function(event, player, ...) if typeof(player) == "Instance" then event:FireClient(player, ...) end end')

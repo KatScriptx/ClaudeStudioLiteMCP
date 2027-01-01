@@ -898,7 +898,7 @@ local function lesson(player, d, root, button)
 		local away = math.abs(d.trap.pet:GetPivot().Position.X - d.trap.zone.spot.X)
 		return {step = "drop", now = away < CAGES[d.cage].reach * 0.85, at = d.trap.zone.spot, tall = 9}
 	elseif d.carry then
-		return {step = button == "CALM IT!" and "calm" or "run", at = Vector3.new(PEN_X[d.slot % 4 + 1], TOP, -70), tall = 8}
+		return {step = button == "CALM IT!" and "calm" or "run", at = Vector3.new(math.clamp(root.Position.X, -20, 20), TOP, SAFE_Z - 12), tall = 8}
 	end
 	local best, dist
 	for _, w in ipairs(wild) do
