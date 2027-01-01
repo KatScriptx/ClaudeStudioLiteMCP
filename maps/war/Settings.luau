@@ -1,6 +1,7 @@
 -- Nations of Warfare: every number that changes how it feels. Change one, press Play, try it
 return {
 	Map = "Trench", -- "Trench", or "GrayRoom" to practice
+	Start = "Town", -- where you start: "Town" or "Trench"
 	-- moving, in studs per second
 	Walk = 12, Run = 19, Crouch = 7, Prone = 3.5, Aim = 6.5, Mud = 0.6, Jump = 36,
 	-- the rifle

@@ -8,6 +8,7 @@ local guns = {}
 local pass = workspace:FindFirstChild("Trench") and workspace.Trench:FindFirstChild("Pass") -- bullets go through barbed wire
 -- where you start: in the trench, or in the gray practice room
 local begin = S.Map == "Trench" and workspace:FindFirstChild("Trench") and workspace.Trench:FindFirstChild("PlayerStart")
+if begin and S.Start == "Town" and workspace:FindFirstChild("Town") then begin = workspace.Town:FindFirstChild("PlayerStart") or begin end
 local pad = workspace:FindFirstChildOfClass("SpawnLocation")
 if pad then pad.CFrame = begin and begin.CFrame or CFrame.new(0, 1500.1, 14) if begin then pad.Size = Vector3.new(3, 0.2, 2) end end
 

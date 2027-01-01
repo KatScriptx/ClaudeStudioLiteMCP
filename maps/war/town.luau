@@ -1,0 +1,166 @@
+-- Puts the old town on the island: Workspace.Town. ids: the uploaded pieces, trees: the asset with the trees. Progress: Terrain's attribute Town
+-- Everything is in Folders, not Models: the server thinks a Model that was shot is a soldier
+local get, base, ids, trees = ...
+assert(game.Name == "Nations of Warfare", game.Name)
+local D, K = loadstring(get(base .. "TownData.luau"))(), loadstring(get(base .. "TreeData.luau"))()
+local AT = Vector3.new(400 + D.at[1], 0, D.at[3])
+local T, M = workspace.Terrain, Enum.Material
+local run = {} _G.TownRun = run
+local function say(s) T:SetAttribute("Town", s) end
+local v = function(t) return Vector3.new(t[1], t[2], t[3]) end
+local function new(class, props, parent) local o = Instance.new(class) for k, x in props do o[k] = x end o.Parent = parent return o end
+-- material, colour (the Roblox materials are darker than Blender's colours, so these are corrected), and more
+local LOOK = {
+	brick = {M.Brick, {168, 104, 84}}, brickD = {M.Brick, {134, 88, 74}}, stone = {M.Limestone, {176, 170, 156}}, stoneD = {M.Cobblestone, {142, 137, 127}}, plaster = {M.Concrete, {214, 204, 178}},
+	roof = {M.ClayRoofTiles, {164, 92, 72}}, slate = {M.RoofShingles, {116, 124, 136}}, wood = {M.WoodPlanks, {150, 122, 94}}, woodD = {M.Wood, {98, 78, 62}}, woodL = {M.WoodPlanks, {184, 152, 114}}, green = {M.Wood, {88, 116, 98}},
+	pane = {M.Glass, {70, 88, 100}, 0.35}, iron = {M.Metal, {70, 72, 76}}, hay = {M.Fabric, {196, 166, 108}}, cloth = {M.Fabric, {150, 78, 66}}, clothL = {M.Fabric, {214, 204, 180}}, bag = {M.Fabric, {128, 136, 116}}, bagD = {M.Fabric, {108, 116, 98}},
+	glow = {M.Neon, {255, 190, 110}}, earth = {M.Ground, {116, 94, 72}}, gold = {M.Metal, {190, 154, 84}},
+}
+local HARD = {Roof = M.RoofShingles, Base = M.Cobblestone, FloorUp = M.WoodPlanks, Ramp = M.WoodPlanks, Bags = M.Fabric, Hay = M.Fabric, Barrel = M.Wood, Crate = M.Wood, Cart = M.Wood, Table = M.Wood, Bed = M.Wood, Pew = M.Wood, Shelf = M.Wood, Lamp = M.Metal, Bell = M.Metal}
+local BIG = {Hall = true, Inn = true, Church = true, Bakery = true, HouseA = true, HouseB = true, HouseC = true, Cottage = true, RuinA = true, RuinB = true, Barn = true, Mill = true}
+local history = game:GetService("ChangeHistoryService")
+local function build()
+	local clock = os.clock()
+	local function rest() if os.clock() - clock > 0.03 then task.wait() clock = os.clock() assert(_G.TownRun == run, "stopped") end end
+	for _, n in {"TownPart1", "TownPart2", "TownPart3", "TownPart4"} do local o = workspace:FindFirstChild(n) if o then o:Destroy() end end -- the grey previews
+	local old = workspace:FindFirstChild("Town") if old then old:Destroy() end
+	local front = workspace.Trench.Pass -- rays go through everything in there: also the fences and ladders of the town
+	old = front:FindFirstChild("Town") if old then old:Destroy() end
+	local pass = new("Folder", {Name = "Town"}, front)
+	say("streets")
+	local GREEN = {M.Grass, M.LeafyGrass, M.Ground, M.Mud}
+	for _, s in D.streets do
+		for x = s[1], s[2] - 1, 64 do for z = s[3], s[4] - 1, 64 do
+			local r = Region3.new(AT + Vector3.new(x, -30, z), AT + Vector3.new(math.min(x + 64, s[2]), 60, math.min(z + 64, s[4]))):ExpandToGrid(4)
+			for _, m in GREEN do T:ReplaceMaterial(r, 4, m, M.Cobblestone) end
+			rest()
+		end end
+	end
+	-- the pieces
+	local piece, bad = {}, {}
+	local want = {}
+	for k, d in D.kinds do for _, m in d.meshes do want[m[1]] = {v(m[2]), v(m[3]), k} end end
+	for i, id in ids do
+		say("pieces " .. i)
+		for _, p in game:GetObjects("rbxassetid://" .. id)[1]:GetDescendants() do
+			local d = p:IsA("MeshPart") and want[p.Name]
+			if d then
+				if (p.Size - d[2]).Magnitude > 0.5 then table.insert(bad, p.Name .. " " .. tostring(p.Size)) end
+				local tone = p.Name:match("^%w+_(%a+)_")
+				local l = LOOK[tone]
+				p:ClearAllChildren()
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+				p.Material, p.Color, p.Transparency = l[1], Color3.fromRGB(table.unpack(l[2])), l[3] or 0
+				p.Name = tone
+				p.CastShadow = not (tone == "pane" or tone == "glow" or tone == "gold")
+				p.RenderFidelity = Enum.RenderFidelity.Automatic
+				p.Size = d[2]
+				p.Parent = nil
+				piece[d[3]] = piece[d[3]] or {}
+				table.insert(piece[d[3]], {p, CFrame.new(d[1])})
+			elseif p:IsA("MeshPart") then table.insert(bad, "? " .. p.Name) end
+		end
+	end
+	local tree = {}
+	local TL = {trunk = {112, 104, 94}, oak = {128, 148, 92}, oakD = {112, 132, 82}, birch = {160, 168, 104}, white = {214, 210, 200}, dead = {88, 84, 80}}
+	for _, p in game:GetObjects("rbxassetid://" .. trees)[1]:GetDescendants() do
+		local d = p:IsA("MeshPart") and K[p.Name]
+		if d then
+			local kind, part = p.Name:match("^(%w+)_(%a+)_")
+			local name = kind:sub(1, 5) == "birch" and "birch" or kind:match("^%a+%d?")
+			if TL[part] then
+				p:ClearAllChildren()
+				p.Name, p.Anchored, p.CanTouch = part, true, false
+				p.Color, p.Material = Color3.fromRGB(table.unpack(TL[part])), (part == "trunk" or part == "white" or part == "dead") and M.Wood or M.Grass
+				local solid = kind == name and p.Material == M.Wood
+				p.CanCollide, p.CanQuery, p.CastShadow = solid, solid, kind == name
+				tree[name] = tree[name] or {}
+				table.insert(tree[name], {p, Vector3.new(d[1], d[2], d[3]), Vector3.new(d[4], d[5], d[6])})
+			end
+		end
+	end
+	-- the ground, without trees and houses
+	local ground = RaycastParams.new()
+	ground.FilterType, ground.FilterDescendantsInstances, ground.IgnoreWater = Enum.RaycastFilterType.Include, {T}, true
+	local function floor(p, y) local h = workspace:Raycast(Vector3.new(p.X, y + 60, p.Z), Vector3.new(0, -140, 0), ground) return h and h.Position.Y or y end
+	local town = Instance.new("Folder") town.Name = "Town"
+	local count, parts, boxes, off = {}, 0, 0, 0
+	local spots = {}
+	for i, q in D.places do
+		local k, x, y, z, turn, tint = table.unpack(q)
+		local at = AT + Vector3.new(x, y, z)
+		count[k] = (count[k] or 0) + 1
+		local f = new("Folder", {Name = k:gsub("@", "") .. " " .. count[k]}, town)
+		if k:sub(1, 1) == "@" then
+			local cf = CFrame.new(at.X, floor(at, y) - 0.25, at.Z) * CFrame.Angles(0, math.rad(turn), 0)
+			for _, t in tree[k:sub(2)] do local c = t[1]:Clone() c.Size = t[3] * tint c.CFrame = cf * CFrame.new(t[2] * tint) c.Parent = f parts += 1 end
+			continue
+		end
+		local d = D.kinds[k]
+		local cf = CFrame.new(at) * CFrame.Angles(0, math.rad(turn), 0)
+		if BIG[k] then
+			-- a house stands so high that no grass comes through its floor
+			local hx, lz, hz, top = 0, 0, 0, -1e9
+			for _, s in d.solids do if s[1] == "Base" then hx = math.max(hx, s[2][1] / 2) lz = math.min(lz, s[3][3] - s[2][3] / 2) hz = math.max(hz, s[3][3] + s[2][3] / 2) end end
+			for a = -1, 1, 0.25 do for b = 0, 1, 0.125 do top = math.max(top, floor((cf * CFrame.new(hx * a, 0, lz + (hz - lz) * b)).Position, y)) end end
+			off = math.max(off, math.abs(top - 0.3 - y))
+			cf += Vector3.new(0, top - 0.3 - y, 0)
+			table.insert(spots, {cf, math.max(hx, 12), math.max(hz, -lz)})
+			if k == "Mill" then run.mill = cf * CFrame.new(0, 36.5, 9) end
+		elseif k == "Sails" then cf = run.mill f.Name = "Sails"
+		else cf += Vector3.new(0, floor(at, y) - y, 0) end
+		for _, p in piece[k] or {} do
+			local c = p[1]:Clone()
+			c.CFrame = cf * p[2]
+			if k == "Sails" then c:SetAttribute("Axle", cf) end -- the script Town turns them
+			if tint ~= 1 and c.Name ~= "glow" and c.Name ~= "pane" then local o = c.Color c.Color = Color3.new(math.min(o.R * tint, 1), math.min(o.G * tint, 1), math.min(o.B * tint, 1)) end
+			c.Parent = f
+			parts += 1
+		end
+		for _, s in d.solids do
+			local more = s[#s][1] and {} or s[#s]
+			local X, Y = s[4] and s[4][1] and v(s[4]) or Vector3.xAxis, s[5] and s[5][1] and v(s[5]) or Vector3.yAxis
+			local p = new(more.Truss and "TrussPart" or more.Wedge and "WedgePart" or "Part", {Name = s[1], Size = v(s[2]), CFrame = cf * CFrame.fromMatrix(v(s[3]), X, Y, X:Cross(Y)), Anchored = true, Transparency = 1, CastShadow = false, CanTouch = false}, (more.Truss or more.Wire) and pass or f)
+			p.Material = HARD[s[1]] or M.Brick
+			if more.Cover then p:SetAttribute("Cover", true) end
+			boxes += 1
+		end
+		for _, l in d.lights do
+			local p = new("Part", {Name = "Light", Size = Vector3.one * 0.2, CFrame = cf * CFrame.new(v(l[1])), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false}, f)
+			new("PointLight", {Color = Color3.fromRGB(255, 178, 100), Range = l[2] * 1.3, Brightness = l[3] * 1.1, Shadows = k == "Lamp"}, p)
+		end
+		if k == "Sign" then
+			for _, side in {1, -1} do
+				local b = new("Part", {Name = "Board", Size = Vector3.new(7, 1.9, 0.05), CFrame = cf * CFrame.new(1.2, 6.4, side == 1 and 0.53 or 0.17) * CFrame.Angles(0, side == 1 and math.pi or 0, 0), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false}, f)
+				local g = new("SurfaceGui", {Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 40, LightInfluence = 1}, b)
+				new("TextLabel", {BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = D.name:upper(), TextScaled = true, FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold), TextColor3 = Color3.fromRGB(44, 34, 26)}, g)
+			end
+		end
+		if i % 10 == 0 then say("places " .. i .. " of " .. #D.places) end
+		rest()
+	end
+	-- wild trees that stand in a house
+	local gone = 0
+	for _, land in workspace.World:GetChildren() do
+		for _, p in land:GetChildren() do
+			for _, s in spots do
+				local o = s[1]:PointToObjectSpace(p.Position)
+				if math.abs(o.X) < s[2] + 7 and math.abs(o.Z) < s[3] + 7 then p:Destroy() gone += 1 break end
+			end
+		end
+		rest()
+	end
+	local start = AT + Vector3.new(36, 0, -6)
+	start = Vector3.new(start.X, floor(start, 9) + 0.1, start.Z)
+	new("Part", {Name = "PlayerStart", Size = Vector3.new(4, 0.1, 2), CFrame = CFrame.lookAt(start, start + Vector3.new(-1, 0, 0.1)), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false}, town)
+	say("into the world")
+	town.Parent = workspace
+	say("done: " .. #D.places .. " places, " .. parts .. " meshes, " .. boxes .. " boxes, moved up to " .. math.floor(off * 100) / 100 .. ", trees gone " .. gone .. ", wrong: " .. table.concat(bad, "; "):sub(1, 400))
+end
+task.spawn(function()
+	local undo = pcall(function() history:SetEnabled(false) end)
+	local ok, e = pcall(build)
+	if undo then history:ResetWaypoints() history:SetEnabled(true) end
+	if not ok then say("ERROR " .. tostring(e)) end
+end)
+return "started"
