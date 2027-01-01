@@ -84,8 +84,8 @@ for x, z, r in ((-30, 122, 0), (88, 122, 4)): t.P.append(("NetRack", x, z, r, 1,
 for x, z in ((-20, -2), (50, -14), (-14, 52), (44, 56), (-50, 88), (72, 88)): t.P.append(("Lamp", x, z, 0, 1, None))
 land = lambda x, z: z < 92 and x + z * .55 < 150 and z - x * .9 < 210
 t.scatter(["Crates", "Barrels", "Cart", "Rubble"], 9, 40, 170, 0, land); t.scatter(["@oak1", "@birch", "@oak2"], 22, 70, 235, 2, land); t.P.append(("Sign", -116, -252, 205, 1, None))
-t.start, t.look, t.truck = (-124, -240), (.47, .88), (-142, -250, 153); t.flag = (20, 6)
-t.guards = [(-92, -176, "the north road"), (-60, -122, "the north road"), (-12, -14, "the square"), (34, 36, "the square"), (-20, 96, "the harbour"), (60, 97, "the harbour"), (100, 126, "the quay")]
+t.start, t.look, t.truck = (-148, -291), (.47, .88), (-142, -250, 153); t.flag = (20, 6)
+t.guards = [(-76, -154, "the north road"), (-48, -102, "the north road"), (-12, -14, "the square"), (34, 36, "the square"), (-20, 96, "the harbour"), (60, 97, "the harbour"), (100, 126, "the quay")]
 t.shooters = [((-60, -130), (-105, -205), "a house on the north road"), ((20, 10), (-40, -80), "the houses at the square"), ((70, 0), (14, 20), "the houses at the square"), ((-42, 66), (20, 96), "the warehouse"), ("Lighthouse", (14, 30), "the lighthouse")]
 # ================================================================= Grauwald
 t = Town("Grauwald", 8)
@@ -100,7 +100,7 @@ t.P += [("Well", -2, 0, 40, 1, None), ("Stall", 18, -22, 340, 1, None), ("Cart",
 t.barricades(main, (76, 112, 158, 196, 236)); t.barricades(west, (14, 64)); t.barricades(north, (12, 60)); t.barricades(south, (16, 60)); t.P += [("Barricade", 26, -12, 290, 1, None), ("Barricade", -24, -20, 60, 1, None), ("Barricade", 6, 26, 170, 1, None), ("Blockade", 60, -44, 20, 1, None), ("Barricade", 84, -62, 30, 1, None)]
 for x, z in ((30, 24), (-30, 16), (20, -40), (90, 40), (-60, -24), (170, 50)): t.P.append(("Lamp", x, z, 0, 1, None))
 t.scatter(["Crates", "Barrels", "LogPile", "Hay"], 12, 40, 190, 0); t.scatter(["@pine1", "@pine2", "@pine1", "@oak2"], 120, 48, 250, 2)
-t.start, t.look, t.truck = (246, 90), (-.95, -.32), (266, 112, -72); t.flag = (8, -14)
+t.start, t.look, t.truck = (312, 107), (-.95, -.32), (266, 112, -72); t.flag = (8, -14)
 t.guards = [(186, 66, "the forest road"), (140, 48, "the forest road"), (22, -2, "the square"), (-18, -16, "the square"), (0, 24, "the square"), (68, -48, "the sawmill"), (-80, -12, "the west street")]
 t.shooters = [((130, 45), (215, 78), "a house on the forest road"), ((-42, -42), (20, 0), "the inn"), ((20, 50), (30, 0), "the houses at the square"), ("Sawmill", (30, -30), "the sawmill"), ("WatchTower", (60, 12), "the watchtower")]
 # ================================================================= Steinfels
@@ -120,6 +120,6 @@ t.P += [("Well", 0, 8, 10, 1, None), ("Stall", 22, 28, 220, 1, None), ("Stall", 
 t.barricades(main, (96, 132, 172, 206, 240)); t.barricades(east, (14, 60)); t.barricades(north, (14, 60)); t.barricades(south, (18, 66)); t.P += [("Barricade", 14, -12, 200, 1, None), ("Barricade", -14, 26, 30, 1, None), ("Barricade", 30, 10, 90, 1, None), ("Barricade", 58, -40, 130, 1, None), ("Barricade", 46, -60, 100, 1, None)]
 for x, z in ((-30, -14), (36, -18), (34, 40), (-84, 44), (-34, 44), (-142, 26)): t.P.append(("Lamp", x, z, 0, 1, None))
 t.scatter(["Crates", "Barrels", "Rubble", "Cart"], 10, 40, 150, 0); t.scatter(["@pine1", "@pine2", "@rock1", "@rock2", "@birch"], 46, 60, 215, 2, lambda x, z: x > -140)
-t.start, t.look, t.truck = (-246, 49), (1, -.12), (-262, 70, 98); t.flag = (-10, -6)
+t.start, t.look, t.truck = (-312, 60), (1, -.12), (-262, 70, 98); t.flag = (-10, -6)
 t.guards = [(-186, 42, "the gate"), (-136, 36, "the gate"), (-92, 30, "the west street"), (-16, 16, "the square"), (22, 2, "the square"), (4, 30, "the square"), (52, -50, "the castle"), (66, 18, "the east street")]
 t.shooters = [((-100, 30), (-165, 38), "a house behind the gate"), ((-46, -46), (-20, 20), "the town hall"), ((20, 60), (0, 10), "the houses at the square"), ("Keep", (40, -20), "the castle", 1), ("Keep", (0, 0), "the top of the castle", 9)]
