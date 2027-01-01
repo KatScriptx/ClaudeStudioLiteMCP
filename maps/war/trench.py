@@ -208,7 +208,7 @@ ramps = []
 def exit_ramp(s, side):
     g = chunk(side, s.P(0, 0, 0).x); fr = (s.t, UP, s.n); ramps.append((s, side))
     d = (s.n * RUN - UP * F).normalized(); L = hypot(RUN, F); up = s.t.cross(d); up = up if up.y > 0 else -up
-    for i in range(11): h = -F * (i + 1) / 11; solid("Ramp", (2 * GAP + .6, h, RUN / 11), s.P(0, W + RUN * (i + .5) / 11, F + h / 2), fr)
+    for i in range(11): h = -F * (i + .5) / 11 + .12; solid("Ramp", (2 * GAP + .6, h, RUN / 11), s.P(0, W + RUN * (i + .5) / 11, F + h / 2), fr)
     for i in range(11): box(g, rng.choice(("wood", "woodD", "woodL")), s.P(rng.uniform(-.1, .1), W + RUN * (i + .5) / 11, F * (1 - (i + .5) / 11)) + up * .08, (s.t, up, d), (3.1, .14, .62), .03)
     for k in (-1, 1):
         q = [s.P(k * (GAP + .03), W, F), s.P(k * (GAP + .03), W + RUN + .2, .05), s.P(k * (GAP + .03), W, .1)]
