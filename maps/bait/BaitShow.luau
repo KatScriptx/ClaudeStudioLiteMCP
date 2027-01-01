@@ -94,8 +94,9 @@ local function beam(at, color)
 end
 
 -- the wheel above the bait. It is drawn on the screen, because 3D pictures stay empty in a BillboardGui
-local screen = make("ScreenGui", {Name = "BaitWheels", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
-local function makeWheel(at, bait, warm)
+local screen = make("ScreenGui", {Name = "BaitWheels", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = -1, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
+local function makeWheel(bait)
+	local at, moving = Vector3.zero, nil
 	local gui = make("Frame", {BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1)}, screen)
 	local function follow()
 		local cam = workspace.CurrentCamera
@@ -104,15 +105,8 @@ local function makeWheel(at, bait, warm)
 		local px = math.clamp(8 * cam.ViewportSize.Y / (2 * math.tan(math.rad(cam.FieldOfView / 2)) * math.max(v.Z, 1)), 64, cam.ViewportSize.Y * 0.34)
 		gui.Size, gui.Position = UDim2.fromOffset(px, px * 1.2), UDim2.fromOffset(v.X, v.Y)
 	end
-	local moving
-	if warm then
-		gui.Size, gui.Position = UDim2.fromOffset(6, 7), UDim2.fromOffset(4, 9)
-	else
-		follow()
-		moving = Run.RenderStepped:Connect(follow)
-	end
 	local box = make("Frame", {BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92)}, gui)
-	local scale = make("UIScale", {Scale = warm and 1 or 0.02}, box)
+	local scale = make("UIScale", {}, box)
 	local text = make("TextLabel", {BackgroundTransparency = 1, Position = UDim2.fromScale(-0.2, 0.83), Size = UDim2.fromScale(1.4, 0.17), Font = Enum.Font.FredokaOne, TextScaled = true, TextColor3 = Color3.fromRGB(245, 245, 245), Text = ""}, box)
 	make("UIStroke", {Thickness = 3, Color = INK}, text)
 	-- every pet has its own card in one stack, and the one to show goes on top. A picture that was hidden is empty for a moment
@@ -134,8 +128,21 @@ local function makeWheel(at, bait, warm)
 	end
 	for _, pet in ipairs(bait.Pets) do add(pet) end
 	add(bait.Secret, true)
-	if warm then return gui end
 	local wheel = {list = list}
+	-- waiting: tiny, behind the Roblox button. It is never hidden, because then the models would have to load again
+	local function park()
+		if moving then moving:Disconnect() moving = nil end
+		scale.Scale, text.Text = 1, ""
+		gui.Visible, gui.Size, gui.Position = true, UDim2.fromOffset(6, 7), UDim2.fromOffset(30, 32)
+		wheel.busy = false
+	end
+	park()
+	function wheel.open(where)
+		at, wheel.busy = where, true
+		scale.Scale = 0.02
+		follow()
+		moving = Run.RenderStepped:Connect(follow)
+	end
 	function wheel.show(i, final)
 		local e = list[i]
 		above += 1
@@ -146,20 +153,21 @@ local function makeWheel(at, bait, warm)
 		tween(scale, final and 0.45 or 0.12, {Scale = final and 1.15 or 1}, final and Enum.EasingStyle.Back or nil)
 	end
 	function wheel.close()
-		tween(scale, 0.25, {Scale = 0}, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Connect(function() moving:Disconnect() gui:Destroy() end)
+		tween(scale, 0.25, {Scale = 0}, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Connect(park)
 	end
 	return wheel
 end
 
--- The first time a pet is drawn, its model takes seconds to load. So every pet is drawn once, tiny in the corner, when you join.
--- They stay there hidden, which keeps the models loaded
-task.spawn(function()
-	pcall(function() game:GetService("ContentProvider"):PreloadAsync({RS:WaitForChild("PetMeshes"), RS:WaitForChild("SecretPets")}) end)
-	for _, bait in pairs(Baits) do
-		local gui = makeWheel(Vector3.zero, bait, true)
-		task.delay(10, function() gui.Visible = false end)
-	end
-end)
+-- The first time a pet is drawn, its model takes seconds to load. So the wheels are made when you join, and used again and again
+local wheels = {}
+local function getWheel(kind)
+	wheels[kind] = wheels[kind] or {}
+	for _, w in ipairs(wheels[kind]) do if not w.busy then return w end end
+	local w = makeWheel(Baits[kind])
+	table.insert(wheels[kind], w)
+	return w
+end
+task.spawn(function() for kind in pairs(Baits) do getWheel(kind) end end)
 
 local function run(info)
 	local bait, look, at = Baits[info.kind], LOOK[info.tier], info.at
@@ -170,7 +178,8 @@ local function run(info)
 	local model, wheel
 	if near then
 		model = makeBait(info.kind)
-		wheel = makeWheel(at, bait) -- made now, so the pictures are ready when it lands
+		wheel = getWheel(info.kind)
+		wheel.open(at)
 		local t = 0
 		while t < FLY do
 			t = math.min(FLY, os.clock() - started)
