@@ -11,10 +11,10 @@ local v = function(t) return Vector3.new(t[1], t[2], t[3]) end
 local function new(class, props, parent) local o = Instance.new(class) for k, x in props do o[k] = x end o.Parent = parent return o end
 -- material, colour (the Roblox materials are darker than Blender's colours, so these are corrected), and more
 local LOOK = {
-	brick = {M.Brick, {168, 104, 84}}, brickD = {M.Brick, {134, 88, 74}}, stone = {M.Limestone, {176, 170, 156}}, stoneD = {M.Cobblestone, {142, 137, 127}}, plaster = {M.Concrete, {214, 204, 178}},
-	roof = {M.ClayRoofTiles, {164, 92, 72}}, slate = {M.RoofShingles, {116, 124, 136}}, wood = {M.WoodPlanks, {150, 122, 94}}, woodD = {M.Wood, {98, 78, 62}}, woodL = {M.WoodPlanks, {184, 152, 114}}, green = {M.Wood, {88, 116, 98}},
-	pane = {M.Glass, {70, 88, 100}, 0.35}, iron = {M.Metal, {70, 72, 76}}, hay = {M.Fabric, {196, 166, 108}}, cloth = {M.Fabric, {150, 78, 66}}, clothL = {M.Fabric, {214, 204, 180}}, bag = {M.Fabric, {128, 136, 116}}, bagD = {M.Fabric, {108, 116, 98}},
-	glow = {M.Neon, {255, 190, 110}}, earth = {M.Ground, {116, 94, 72}}, gold = {M.Metal, {190, 154, 84}},
+	brick = {M.Brick, {120, 72, 58}}, brickD = {M.Brick, {96, 62, 52}}, stone = {M.Limestone, {122, 120, 114}}, stoneD = {M.Cobblestone, {100, 98, 93}}, plaster = {M.Concrete, {148, 142, 126}},
+	roof = {M.ClayRoofTiles, {112, 64, 52}}, slate = {M.RoofShingles, {82, 88, 98}}, wood = {M.WoodPlanks, {108, 90, 72}}, woodD = {M.Wood, {70, 57, 47}}, woodL = {M.WoodPlanks, {132, 110, 84}}, green = {M.Wood, {62, 82, 70}},
+	pane = {M.Glass, {70, 88, 100}, 0.35}, iron = {M.Metal, {70, 72, 76}}, hay = {M.Fabric, {142, 120, 80}}, cloth = {M.Fabric, {110, 58, 50}}, clothL = {M.Fabric, {150, 144, 128}}, bag = {M.Fabric, {108, 114, 98}}, bagD = {M.Fabric, {92, 98, 84}},
+	glow = {M.Neon, {255, 190, 110}}, earth = {M.Ground, {84, 69, 54}}, gold = {M.Metal, {140, 114, 64}},
 }
 local HARD = {Roof = M.RoofShingles, Base = M.Cobblestone, FloorUp = M.WoodPlanks, Ramp = M.WoodPlanks, Bags = M.Fabric, Hay = M.Fabric, Barrel = M.Wood, Crate = M.Wood, Cart = M.Wood, Table = M.Wood, Bed = M.Wood, Pew = M.Wood, Shelf = M.Wood, Lamp = M.Metal, Bell = M.Metal}
 local BIG = {Hall = true, Inn = true, Church = true, Bakery = true, HouseA = true, HouseB = true, HouseC = true, Cottage = true, RuinA = true, RuinB = true, Barn = true, Mill = true}
@@ -129,7 +129,7 @@ local function build()
 		end
 		for _, l in d.lights do
 			local p = new("Part", {Name = "Light", Size = Vector3.one * 0.2, CFrame = cf * CFrame.new(v(l[1])), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false}, f)
-			new("PointLight", {Color = Color3.fromRGB(255, 178, 100), Range = l[2] * 1.3, Brightness = l[3] * 1.1, Shadows = k == "Lamp"}, p)
+			new("PointLight", {Color = Color3.fromRGB(255, 178, 100), Range = l[2] * 1.3, Brightness = l[3] * 0.4, Shadows = k == "Lamp"}, p)
 		end
 		if k == "Sign" then
 			for _, side in {1, -1} do
