@@ -93,6 +93,7 @@ local function impact(hit)
 end
 
 -- the screen
+task.spawn(function() for _ = 1, 20 do if pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Health, false) game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) end) then break end task.wait(0.5) end end)
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset = "WarHud", false, true
 gui.DisplayOrder = 10
@@ -121,7 +122,7 @@ count()
 -- danger on the screen: dark edges, and a mark on the side the shot came from
 local edges = {}
 for _, v in {{UDim2.fromScale(1, 0.38), UDim2.fromScale(0, 0), 90}, {UDim2.fromScale(1, 0.38), UDim2.fromScale(0, 0.62), 270}, {UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0), 0}, {UDim2.fromScale(0.3, 1), UDim2.fromScale(0.7, 0), 180}} do
-	local f = make("Frame", {Size = v[1], Position = v[2], BackgroundColor3 = Color3.fromRGB(40, 6, 4), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0})
+	local f = make("Frame", {Size = v[1], Position = v[2], BackgroundColor3 = Color3.fromRGB(26, 4, 3), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0})
 	make("UIGradient", {Rotation = v[3], Transparency = NumberSequence.new(0, 1)}, f)
 	table.insert(edges, f)
 end
@@ -133,8 +134,8 @@ local function danger(dt)
 	hurtK *= exp(-dt * 1.6)
 	scare *= exp(-dt * 0.75)
 	local health = char and human and human.Health / human.MaxHealth or 1
-	darkK += ((1 - health) * 0.75 - darkK) * (1 - exp(-dt * 5))
-	local t = 1 - math.clamp(darkK + hurtK * 0.6 + scare * 0.14, 0, 0.92)
+	darkK += ((1 - health) * 0.7 - darkK) * (1 - exp(-dt * 5))
+	local t = 1 - math.clamp(darkK + hurtK * 0.3 + scare * 0.1, 0, 0.85)
 	for _, f in edges do f.BackgroundTransparency = t end
 	local left = hurtFrom and 1 - (os.clock() - hurtAt) / 1.8 or 0
 	wedge.BackgroundTransparency = 1 - math.clamp(left, 0, 0.9)

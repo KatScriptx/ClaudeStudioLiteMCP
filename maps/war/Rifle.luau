@@ -51,9 +51,11 @@ function Rifle.give(character)
 	for _, v in list do
 		if v[1].Name == "Clip" then v[1]:Destroy() continue end
 		v[1].CastShadow = true
+		v[1].Size *= 1.25 -- chunky, like the soldiers
 		local w = Instance.new("Weld")
-		-- the arm points down, the rifle points the same way as the arm
-		w.Part0, w.Part1, w.C0 = arm, v[1], CFrame.new(-0.35, -0.75, -0.42) * CFrame.Angles(math.rad(-90), 0, 0) * v[2]
+		-- the hand holds it behind the trigger. The arm turns in a bit, so the rifle turns out to point straight ahead
+		w.Part0, w.Part1 = arm, v[1]
+		w.C0 = CFrame.new(-0.42, -0.9, -0.49) * CFrame.Angles(0, 0, math.rad(19)) * CFrame.new(0, -0.52, -0.46) * CFrame.Angles(math.rad(-90), 0, 0) * (v[2].Rotation + v[2].Position * 1.25)
 		w.Parent = v[1]
 	end
 	model.Parent = character

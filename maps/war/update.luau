@@ -1,0 +1,10 @@
+local get, base = ...
+assert(game.Name == "Nations of Warfare", game.Name)
+local SPS, War = game.StarterPlayer.StarterPlayerScripts, game.ReplicatedStorage.War
+for f, o in {Settings = War.Settings, Rifle = War.Rifle, Server = game.ServerScriptService.WarServer, Enemies = game.ServerScriptService.WarEnemies, Poses = SPS.WarPoses, Client = SPS.WarClient, Health = game.StarterPlayer.StarterCharacterScripts.Health} do
+	local s = get(base .. f .. ".luau")
+	assert(#s > 400 and loadstring(s), "bad " .. f)
+	o.Source = s
+end
+for _, c in workspace:GetChildren() do if c.Name:sub(1, 8) == "LookTest" then c:Destroy() end end
+return "updated"

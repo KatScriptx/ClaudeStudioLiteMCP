@@ -34,7 +34,7 @@ local function alive(e) return e.model.Parent and e.human.Health > 0 end
 local function eye(e) return e.root.Position + Vector3.new(0, 1.5, 0) end
 
 -- acting
-local LOW = {Stand = 0, Crouch = 1.15}
+local LOW = {Stand = 0, Crouch = 1.6}
 local function stance(e, s) if e.stance ~= s then e.stance = s e.model:SetAttribute("Stance", s) e.human.HipHeight = -LOW[s] end end
 local function aim(e, on) if e.aiming ~= on then e.aiming = on e.model:SetAttribute("Aiming", on) if not on then e.model:SetAttribute("Pitch", 0) end end end
 local function pause(e, t, stop)

@@ -15,7 +15,7 @@ local function add(c)
 		sound.SoundId, sound.PlaybackSpeed, sound.RollOffMinDistance, sound.RollOffMaxDistance = d[1], d[3], 12, 110
 		sound.Parent = root
 	end
-	list[c] = {sound = sound, j = j, root = root, step = 0, walk = 0, crouch = 0, prone = 0, aim = 0, t = math.random() * 5}
+	list[c] = {bend = rad(c.Name:sub(1, 5) == "Enemy" and 78 or 65), sound = sound, j = j, root = root, step = 0, walk = 0, crouch = 0, prone = 0, aim = 0, t = math.random() * 5}
 end
 game:GetService("RunService").PreSimulation:Connect(function(dt)
 	for c, e in list do
@@ -44,22 +44,25 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 		e.j.R.Transform = CFrame.new(0, 0, -0.35 * e.prone + math.abs(s) * 0.08 * w * up) * CFrame.Angles((lean * up + rad(86) * e.prone), 0, 0)
 		e.j.N.Transform = CFrame.Angles(lean * up * -0.7 - rad(70) * e.prone - pitch * 0.6 * up, 0, 0)
 		local leg = s * rad(38 * w) * up + s * rad(14 * w) * e.prone
-		e.j.RH.Transform = CFrame.Angles(0, 0, leg + rad(58) * e.crouch * up)
-		e.j.LH.Transform = CFrame.Angles(0, 0, leg + rad(46) * e.crouch * up)
+		e.j.RH.Transform = CFrame.Angles(0, 0, leg + e.bend * e.crouch * up)
+		e.j.LH.Transform = CFrame.Angles(0, 0, leg + e.bend * 0.9 * e.crouch * up)
 		if c:GetAttribute("Dead") then
 			e.j.RS.Transform, e.j.LS.Transform = CFrame.Angles(0, 0, rad(35)) * CFrame.Angles(rad(40), 0, 0), CFrame.Angles(0, 0, rad(-20)) * CFrame.Angles(rad(-50), 0, 0)
 			e.j.N.Transform = CFrame.Angles(0, 0, rad(25))
 		elseif c:FindFirstChild("Rifle") then
 			-- both hands on the rifle: low when walking, up when aiming
-			local raise = rad(52 + 38 * e.aim) + pitch * e.aim + sin(e.t * 1.6) * rad(1.5) + rad(80) * e.prone
-			e.j.RS.Transform = CFrame.Angles(0, 0, raise) * CFrame.Angles(0, rad(-8), 0)
-			e.j.LS.Transform = CFrame.Angles(0, 0, -raise - rad(8)) * CFrame.Angles(rad(-28), 0, 0)
+			local bolt = e.bolt and (os.clock() - e.bolt - 0.25) / 0.75 or 2 -- working the bolt: the rifle dips
+			local dip = bolt > 0 and bolt < 1 and sin(bolt * math.pi) or 0
+			local more = pitch * e.aim + sin(e.t * 1.6) * rad(1.5) + rad(80) * e.prone + lean * up - rad(22) * dip + s * rad(4) * w
+			e.j.RS.Transform = CFrame.Angles(0, rad(25 - 3 * e.aim), 0) * CFrame.Angles(0, 0, rad(48 + 42 * e.aim) + more)
+			e.j.LS.Transform = CFrame.Angles(0, rad(-50 + 2 * e.aim), 0) * CFrame.Angles(0, 0, -rad(62 + 22 * e.aim) - more)
 		else
 			e.j.RS.Transform = CFrame.Angles(0, 0, -s * rad(32 * w) + sin(e.t * 1.6) * rad(2))
 			e.j.LS.Transform = CFrame.Angles(0, 0, -s * rad(32 * w) - sin(e.t * 1.6) * rad(2))
 		end
 	end
 end)
+War:WaitForChild("Shown").OnClientEvent:Connect(function(who) if list[who] then list[who].bolt = os.clock() end end)
 while true do
 	for _, p in game:GetService("Players"):GetPlayers() do if p.Character then add(p.Character) end end
 	local enemies = workspace:FindFirstChild("Enemies")
