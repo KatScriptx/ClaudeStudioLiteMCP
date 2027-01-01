@@ -7,11 +7,11 @@ local player = game:GetService("Players").LocalPlayer
 local remote = RS:WaitForChild("TrapEvent")
 local map = workspace:WaitForChild("TrapMap")
 local MASTER = 1 -- 0.5 makes everything half as loud
-local CLICK_LOUD = 1.4
+local CLICK_LOUD = 0.22
 
 -- {sound, how loud, speed, second where it starts}
 local SOUNDS = {
-	click = {103726139963049, CLICK_LOUD, 1, 0},
+	click = {9112751731, CLICK_LOUD, 1.1, 0.05}, -- a cute little bubble
 	no = {92746228622205, 1.3, 1, 0},
 	-- the trap
 	set = {9125405369, 1.3, 1, 0.14}, -- a rope under tension
@@ -93,7 +93,7 @@ local function button(b)
 	b.Activated:Connect(function()
 		if os.clock() - lastClick < 0.05 then return end
 		lastClick = os.clock()
-		play("click", nil, 1, 0.97 + math.random() * 0.06)
+		play("click", nil, 1, 0.94 + math.random() * 0.12)
 	end)
 end
 pg.DescendantAdded:Connect(button)
