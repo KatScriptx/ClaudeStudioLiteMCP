@@ -1,6 +1,6 @@
--- Puts the old town on the island: Workspace.Town. ids: the uploaded pieces, trees: the asset with the trees. Progress: Terrain's attribute Town
+-- Puts the old town on the island: Workspace.Town. ids: the uploaded pieces. Progress: Terrain's attribute Town
 -- Everything is in Folders, not Models: the server thinks a Model that was shot is a soldier
-local get, base, ids, trees = ...
+local get, base, ids = ...
 assert(game.Name == "Nations of Warfare", game.Name)
 local D, K = loadstring(get(base .. "TownData.luau"))(), loadstring(get(base .. "TreeData.luau"))()
 local AT = Vector3.new(400 + D.at[1], 0, D.at[3])
@@ -63,22 +63,24 @@ local function build()
 	end
 	local tree = {}
 	local TL = {trunk = {112, 104, 94}, oak = {128, 148, 92}, oakD = {112, 132, 82}, birch = {160, 168, 104}, white = {214, 210, 200}, dead = {88, 84, 80}}
-	for _, p in game:GetObjects("rbxassetid://" .. trees)[1]:GetDescendants() do
-		local d = p:IsA("MeshPart") and K[p.Name]
-		if d then
-			local kind, part = p.Name:match("^(%w+)_(%a+)_")
-			local name = kind:sub(1, 5) == "birch" and "birch" or kind:match("^%a+%d?")
-			if TL[part] then
-				p:ClearAllChildren()
-				p.Name, p.Anchored, p.CanTouch = part, true, false
-				p.Color, p.Material = Color3.fromRGB(table.unpack(TL[part])), (part == "trunk" or part == "white" or part == "dead") and M.Wood or M.Grass
-				local solid = kind == name and p.Material == M.Wood
-				p.CanCollide, p.CanQuery, p.CastShadow = solid, solid, kind == name
+	-- copied from the trees that already stand on the island: the shape tells which one it is
+	local found = {}
+	for _, land in workspace.World:GetChildren() do for _, p in land:GetChildren() do if p:IsA("MeshPart") and TL[p.Name] and not found[p.MeshId] then found[p.MeshId] = p end end rest() end
+	for full, d in K do
+		local kind, part = full:match("^(%w+)_(%a+)_")
+		local name = kind:sub(1, 5) == "birch" and "birch" or kind:match("^%a+%d?")
+		if not TL[part] then continue end
+		for _, o in found do
+			if o.Name == part and math.abs(o.Size.X / o.Size.Y - d[4] / d[5]) < 0.004 and math.abs(o.Size.Z / o.Size.Y - d[6] / d[5]) < 0.004 then
+				local p = o:Clone()
+				p.Parent = nil
 				tree[name] = tree[name] or {}
 				table.insert(tree[name], {p, Vector3.new(d[1], d[2], d[3]), Vector3.new(d[4], d[5], d[6])})
+				break
 			end
 		end
 	end
+	for _, n in {"oak1", "oak2", "birch", "dead1", "dead2"} do if not tree[n] then table.insert(bad, "no tree " .. n) end end
 	-- the ground, without trees and houses
 	local ground = RaycastParams.new()
 	ground.FilterType, ground.FilterDescendantsInstances, ground.IgnoreWater = Enum.RaycastFilterType.Include, {T}, true
