@@ -4,7 +4,9 @@ local RS, SS, Players, PFS, Tween = game:GetService("ReplicatedStorage"), game:G
 local War = RS:WaitForChild("War")
 local S, Rifle = require(War.Settings), require(War.Rifle)
 local E = S.Enemy
-local room = workspace:WaitForChild("GrayRoom")
+local GRAY = S.Map == "GrayRoom" -- the practice room, or the trench
+local room = workspace:WaitForChild(S.Map)
+local walls = GRAY and room or room:WaitForChild("Walls")
 local folder = workspace:FindFirstChild("Enemies") or Instance.new("Folder")
 folder.Name = "Enemies" folder.Parent = workspace
 local FLAT = Vector3.new(1, 0, 1)
@@ -27,7 +29,7 @@ local function body(p)
 	local c = p.Character
 	local h, r = c and c:FindFirstChildOfClass("Humanoid"), c and c:FindFirstChild("HumanoidRootPart")
 	if not (h and r) or h.Health <= 0 then return end
-	if r.Position.X > 22 then return end -- the practice side: he can't find you there
+	if GRAY and r.Position.X > 22 then return end -- the practice side: he can't find you there
 	local prone = c:GetAttribute("Stance") == "Prone"
 	return r, r.Position + Vector3.new(0, prone and 0 or 1.5, 0), r.Position, c
 end
@@ -49,8 +51,29 @@ end
 -- Moving: the thinking part only says where to (e.want) and how fast (e.pace). The driver at the end gives him weight:
 -- he speeds up, slows down and turns little by little
 local function halt(e) e.want, e.pace = Vector3.zero, 0 end
+local wires = {}
+for _, w in walls:GetChildren() do if w.Name == "Wire" then table.insert(wires, w) end end
+-- barbed wire: bullets go through it, people don't
+local function wired(a, b)
+	for _, w in wires do
+		if (w.Position - a).Magnitude > w.Size.X / 2 + 12 + (b - a).Magnitude then continue end
+		local p, q = w.CFrame:PointToObjectSpace(a), w.CFrame:PointToObjectSpace(b)
+		local t0, t1 = 0, 1
+		for _, k in {{p.X, q.X - p.X, w.Size.X / 2 + 1.2}, {p.Z, q.Z - p.Z, w.Size.Z / 2 + 1.2}} do
+			if math.abs(k[2]) < 0.01 then if math.abs(k[1]) > k[3] then t0 = 2 end
+			else
+				local m, n = (-k[3] - k[1]) / k[2], (k[3] - k[1]) / k[2]
+				t0, t1 = math.max(t0, math.min(m, n)), math.min(t1, math.max(m, n))
+			end
+		end
+		if t0 <= t1 and t0 > 0 then return true end
+	end
+	return false
+end
 local function clear(a, b) -- wide enough for his shoulders
-	return workspace:Spherecast(a - Vector3.new(0, 1.2, 0), 1.1, (b - a) * FLAT, world) == nil
+	local hit = workspace:Spherecast(a - Vector3.new(0, 1.2, 0), 1.1, (b - a) * FLAT, world)
+	if hit and hit.Normal.Y < 0.55 then return false end -- a slope is fine, a wall isn't
+	return not wired(a, b)
 end
 -- A place on the route some studs further than where he is, so he cuts corners in a curve
 local function ahead(points, at, index, reach)
@@ -70,7 +93,7 @@ local function go(e, goal, speed, stop, watch, low)
 	stance(e, low and "Crouch" or "Stand")
 	local start = e.root.Position
 	local points = {goal}
-	if ((start - goal) * FLAT).Magnitude > 7 or not clear(start, goal) then
+	if ((start - goal) * FLAT).Magnitude > 7 or math.abs(start.Y - 3 - goal.Y) > 2.2 and math.abs(start.Y - goal.Y) > 2.2 or not clear(start, goal) then
 		local path = PFS:CreatePath({AgentRadius = 1.8, AgentHeight = 5, AgentCanJump = false})
 		local ok = pcall(path.ComputeAsync, path, start, goal)
 		if ok and path.Status == Enum.PathStatus.Success then
@@ -121,19 +144,36 @@ end
 
 -- cover: every spot behind a low wall where he is hidden when he crouches, and can shoot when he stands up
 local spots = {}
-for _, p in room:GetChildren() do
+local function ground(at) -- the floor under a place
+	if GRAY then return at * FLAT end
+	local hit = workspace:Raycast(at + Vector3.new(0, 3, 0), Vector3.new(0, -14, 0), world)
+	return hit and hit.Position or at
+end
+refresh()
+for _, p in walls:GetChildren() do
 	if p:GetAttribute("Cover") then
 		for _, side in {-1, 1} do for _, x in {-0.3, 0, 0.3} do
-			table.insert(spots, {part = p, side = side, at = (p.CFrame * CFrame.new(x * p.Size.X, 0, side * (p.Size.Z / 2 + 1.7))).Position * FLAT})
+			local at = ground((p.CFrame * CFrame.new(x * p.Size.X, 0, side * (p.Size.Z / 2 + 1.7))).Position)
+			table.insert(spots, {part = p, key = p, side = side, at = at, home = GRAY and at.Z < -40})
 		end end
 	end
+end
+-- his own trench: the wooden step behind the sandbags
+if not GRAY then
+	for _, p in room.Spots:GetChildren() do table.insert(spots, {key = p, at = p.Position, along = p.CFrame.RightVector, home = true}) end
+end
+-- another place behind the same wall
+local function shuffle(s)
+	if not s.part then return s.at + s.along * rng:NextNumber(-2, 2) end
+	local w = s.part.Size.X / 2 - 0.8
+	return ground((s.part.CFrame * CFrame.new(rng:NextNumber(-w, w), 0, s.side * (s.part.Size.Z / 2 + 1.7))).Position)
 end
 -- Does this wall itself hide him? (A wall close to you doesn't count: you only have to step around it)
 local function hides(s, danger)
 	local from = s.at + Vector3.new(0, 2.6, 0)
 	local way = (danger + Vector3.new(0, 1, 0) - from)
 	local hit = workspace:Raycast(from, way.Unit * math.min(5, way.Magnitude), world)
-	return hit ~= nil and hit.Instance == s.part
+	return hit ~= nil and (s.part == nil or hit.Instance == s.part)
 end
 local function choose(e, around)
 	local danger = e.spot
@@ -142,18 +182,18 @@ local function choose(e, around)
 	line = line.Magnitude > 1 and line.Unit or Vector3.zAxis
 	local head = danger + Vector3.new(0, 1, 0)
 	for _, s in spots do
-		local away = s.at - danger * FLAT
+		local away = (s.at - danger) * FLAT
 		local d = away.Magnitude
-		if d < 20 or d > 150 or s.part == e.lastCover then continue end
+		if d < 20 or d > 150 or s.key == e.lastCover then continue end
 		-- never past you, and not through the space right in front of you
-		local road = s.at - me
+		local road = s.at * FLAT - me
 		local k = math.clamp((danger * FLAT - me):Dot(road) / math.max(road:Dot(road), 0.01), 0, 1)
 		local pass = (me + road * k - danger * FLAT).Magnitude
 		if pass < 15 and pass < (me - danger * FLAT).Magnitude - 2 then continue end
 		local taken = false
 		for _, o in list do if o ~= e and o.cover == s then taken = true end end
 		if taken or not hides(s, danger) then continue end -- he would be seen there
-		local score = -(s.at - me).Magnitude * (around and 0.7 or 1.1) - math.abs(d - (around and 34 or 48)) * 0.5 + rng:NextNumber(0, 14)
+		local score = (s.along and 14 or 0) - (s.at * FLAT - me).Magnitude * (around and 0.7 or 1.1) - math.abs(d - (around and 34 or 48)) * 0.5 + rng:NextNumber(0, 14)
 		if open(head, s.at + Vector3.new(0, 4.6, 0)) then score += 30 end
 		if around then score += math.deg(math.acos(math.clamp(away.Unit:Dot(line), -1, 1))) * 0.9 end
 		if score > bestScore then best, bestScore = s, score end
@@ -210,9 +250,10 @@ end
 -- Where he can look around the end of his wall, or nothing
 local function corner(e, s)
 	local p, best, bestD = s.part, nil, 9
+	if not p then return end
 	for _, x in {-1, 1} do
-		local at = (p.CFrame * CFrame.new(x * (p.Size.X / 2 + 1.5), 0, s.side * (p.Size.Z / 2 + 1.1))).Position * FLAT
-		local d = (at - e.root.Position * FLAT).Magnitude
+		local at = ground((p.CFrame * CFrame.new(x * (p.Size.X / 2 + 1.5), 0, s.side * (p.Size.Z / 2 + 1.1))).Position)
+		local d = ((at - e.root.Position) * FLAT).Magnitude
 		if d < bestD and open(at + Vector3.new(0, 3, 0), e.spot + Vector3.new(0, 1, 0)) then best, bestD = at, d end
 	end
 	return best
@@ -335,7 +376,7 @@ local function wander(e)
 	aim(e, false)
 	local s = spots[rng:NextInteger(1, #spots)]
 	local stop = function() return e.aware end
-	if s and s.at.Z < -40 then
+	if s and s.home then
 		-- now and then he stops halfway and listens
 		local mid = rng:NextNumber() < 0.5 and os.clock() + rng:NextNumber(1.5, 4)
 		go(e, s.at, E.Walk * rng:NextNumber(0.8, 1.1), function() return e.aware or (mid and os.clock() > mid) end)
@@ -435,10 +476,10 @@ local function fight(e)
 	local camping = os.clock() - e.spotSince > E.Patience
 	local s = choose(e, camping)
 	if s then
-		e.cover, e.lastCover = s, s.part
+		e.cover, e.lastCover = s, s.key
 		if camping then e.spotSince = os.clock() end
 		-- on a long way he may stop low for a look at you, and then run on
-		local long = (s.at - e.root.Position * FLAT).Magnitude
+		local long = ((s.at - e.root.Position) * FLAT).Magnitude
 		local look = long > 30 and rng:NextNumber() < 0.45 and os.clock() + rng:NextNumber(0.7, 1.4)
 		-- you moved, and now he would sit on your side of the wall: he changes his mind while he runs
 		local wrong = false
@@ -477,8 +518,7 @@ local function fight(e)
 		if found then e.lastCover = nil return end
 		-- along the wall to another place, so you never know where he comes up
 		if s and rng:NextNumber() < 0.6 then
-			local w = s.part.Size.X / 2 - 0.8
-			go(e, (s.part.CFrame * CFrame.new(rng:NextNumber(-w, w), 0, s.side * (s.part.Size.Z / 2 + 1.7))).Position * FLAT, 5, nil, true, true)
+			go(e, shuffle(s), 5, nil, true, true)
 			e.face = e.spot
 			if not alive(e) then return end
 		end
@@ -536,7 +576,7 @@ local function spawnOne(n)
 		table.remove(list, table.find(list, e))
 		m:SetAttribute("Dead", true) m:SetAttribute("Charging", false) m:SetAttribute("Aiming", false) m:SetAttribute("Stance", "Stand")
 		root.Anchored = true
-		local foot = CFrame.new(root.Position.X, 0, root.Position.Z) * root.CFrame.Rotation
+		local foot = CFrame.new(ground(root.Position - Vector3.new(0, 2, 0))) * root.CFrame.Rotation
 		Tween:Create(root, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {CFrame = foot * CFrame.Angles(math.rad(88), 0, 0) * CFrame.new(0, 3, 0) + Vector3.new(0, 0.6, 0)}):Play()
 		for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.CanCollide = false end end
 		task.wait(E.Respawn)
@@ -693,7 +733,7 @@ SS:WaitForChild("WarShot").Event:Connect(function(player, from, to)
 		local k = math.clamp((head - from):Dot(line) / math.max(line:Dot(line), 0.01), 0, 1)
 		local close = (from + line * k - head).Magnitude
 		if close < 6 or (to - e.root.Position).Magnitude < 7 then e.scares += 1 e.scaredAt = os.clock() end
-		if (from - head).Magnitude < E.Hear and from.X <= 22 then
+		if (from - head).Magnitude < E.Hear and (not GRAY or from.X <= 22) then
 			if not e.sees then e.spot = from - Vector3.new(0, 1.5, 0) + Vector3.new(rng:NextNumber(-4, 4), 0, rng:NextNumber(-4, 4)) e.target = e.target or player e.seenAt = math.max(e.seenAt, os.clock() - 3) end
 			e.aware = true
 		end

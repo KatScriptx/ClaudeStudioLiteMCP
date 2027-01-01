@@ -392,7 +392,7 @@ end)
 -- the storm: rain around you, lightning that shows everything for a moment, thunder and far guns
 task.spawn(function()
 	local function loop(name) local d = S.Sounds[name] if not d then return end local l = Instance.new("Sound") l.Name, l.SoundId, l.Volume, l.PlaybackSpeed, l.Looped, l.Parent = name, d[1], d[2], d[3], true, game:GetService("SoundService") l:Play() return l end
-	loop("rain")
+	local sound = loop("rain")
 	local cloud = Instance.new("Part")
 	cloud.Anchored, cloud.CanCollide, cloud.CanQuery, cloud.CanTouch, cloud.Transparency, cloud.Size, cloud.CastShadow = true, false, false, false, 1, Vector3.new(46, 1, 46), false
 	local r = Instance.new("ParticleEmitter")
@@ -403,8 +403,17 @@ task.spawn(function()
 	r.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.55), NumberSequenceKeypoint.new(1, 0.6)})
 	r.Parent = cloud
 	cloud.Parent = workspace.Terrain
+	local under, look = RaycastParams.new(), 0
 	Run.RenderStepped:Connect(function()
 		local p = cam.CFrame.Position
+		-- under a roof it doesn't rain, you only hear it outside
+		if os.clock() > look then
+			look = os.clock() + 0.2
+			under.FilterDescendantsInstances = {char or cam, view}
+			local dry = workspace:Raycast(p, Vector3.new(0, 14, 0), under) ~= nil
+			r.Rate = dry and 0 or S.Rain
+			if sound then sound.Volume = S.Sounds.rain[2] * (dry and 0.45 or 1) end
+		end
 		cloud.CFrame = CFrame.new(p + cam.CFrame.LookVector * Vector3.new(12, 0, 12) + Vector3.new(0, 20, 0))
 	end)
 	local L = game.Lighting

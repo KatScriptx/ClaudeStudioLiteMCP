@@ -5,6 +5,10 @@ local S, Rifle = require(War.Settings), require(War.Rifle)
 local Shoot, Shown, Hit, Act = War.Shoot, War.Shown, War.Hit, War.Act
 local WarShot = game:GetService("ServerStorage"):WaitForChild("WarShot") -- the enemies listen to this
 local guns = {}
+-- where you start: in the trench, or in the gray practice room
+local begin = S.Map == "Trench" and workspace:FindFirstChild("Trench") and workspace.Trench:FindFirstChild("PlayerStart")
+local pad = workspace:FindFirstChildOfClass("SpawnLocation")
+if pad then pad.CFrame = begin and begin.CFrame or CFrame.new(0, 0.1, 14) if begin then pad.Size = Vector3.new(3, 0.2, 2) end end
 
 local function ready(player)
 	player.CharacterAdded:Connect(function(c)
