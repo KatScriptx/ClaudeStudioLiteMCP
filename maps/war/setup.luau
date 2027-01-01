@@ -4,16 +4,20 @@ local RS, SS, SP = game.ReplicatedStorage, game.ServerScriptService, game.Starte
 local function new(class, props, parent) local o = Instance.new(class) for k, v in props do o[k] = v end o.Parent = parent return o end
 local function clear(parent, name) local o = parent:FindFirstChild(name) if o then o:Destroy() end end
 local code = {}
-for _, f in {"Settings", "Rifle", "Server", "Poses", "Client"} do
+for _, f in {"Settings", "Rifle", "Server", "Poses", "Client", "Enemies", "Health"} do
 	code[f] = get(base .. f .. ".luau")
 	assert(#code[f] > 500 and loadstring(code[f]), "bad " .. f)
 end
 -- scripts
 clear(RS, "War")
 local War = new("Folder", {Name = "War"}, RS)
-for _, n in {"Shoot", "Shown", "Hit", "Act"} do new("RemoteEvent", {Name = n}, War) end
+for _, n in {"Shoot", "Shown", "Hit", "Act", "Hurt"} do new("RemoteEvent", {Name = n}, War) end
 for _, n in {"Settings", "Rifle"} do new("ModuleScript", {Name = n, Source = code[n]}, War) end
 clear(SS, "WarServer") new("Script", {Name = "WarServer", Source = code.Server}, SS)
+clear(SS, "WarEnemies") new("Script", {Name = "WarEnemies", Source = code.Enemies}, SS)
+local SCS = SP.StarterCharacterScripts
+clear(SCS, "Health") new("Script", {Name = "Health", Source = code.Health}, SCS)
+game:GetService("Players").RespawnTime = 3.5
 local SPS = SP.StarterPlayerScripts
 clear(SPS, "WarClient") new("LocalScript", {Name = "WarClient", Source = code.Client}, SPS)
 clear(SPS, "WarPoses") new("LocalScript", {Name = "WarPoses", Source = code.Poses}, SPS)
@@ -76,6 +80,9 @@ local function soldier(name, coat, coat2)
 	m.PrimaryPart = root
 	return m, root
 end
+local SRV = game.ServerStorage
+clear(SRV, "EnemySoldier") soldier("EnemySoldier", Color3.fromRGB(112, 98, 74), Color3.fromRGB(92, 80, 60)).Parent = SRV
+clear(SRV, "WarShot") new("BindableEvent", {Name = "WarShot"}, SRV)
 clear(SP, "StarterCharacter")
 soldier("StarterCharacter", COAT, COAT2).Parent = SP
 SP.LoadCharacterAppearance = false
@@ -96,21 +103,31 @@ box("WallL", Vector3.new(2, 24, 330), Vector3.new(-56, 11, -120), G3)
 box("WallR", Vector3.new(2, 24, 330), Vector3.new(56, 11, -120), G3)
 box("WallBack", Vector3.new(114, 24, 2), Vector3.new(0, 11, 46), G3)
 box("WallEnd", Vector3.new(114, 24, 2), Vector3.new(0, 11, -286), G2)
--- a shooting line to lean on, and cover
-box("Counter", Vector3.new(26, 3, 1.5), Vector3.new(0, 1.5, -2), Color3.fromRGB(104, 86, 66), Enum.Material.WoodPlanks)
-for _, c in {{-20, -40}, {17, -62}, {-9, -84}, {24, -112}, {-22, -135}} do box("Cover", Vector3.new(7, 4, 2), Vector3.new(c[1], 2, c[2]), G2) end
+-- the left side: cover for you and the enemy. Low walls hide you when you crouch, tall ones when you walk
+local BROWN = Color3.fromRGB(104, 86, 66)
+local function cover(w, x, z, turn, tall) local p = box(tall and "Tall" or "Cover", Vector3.new(w, tall and 9 or 4, 2), Vector3.new(x, tall and 4.5 or 2, z), G2, nil, CFrame.Angles(0, math.rad(turn or 0), 0)) if not tall then p:SetAttribute("Cover", true) end end
+box("Counter", Vector3.new(16, 3, 1.5), Vector3.new(0, 1.5, -2), BROWN, Enum.Material.WoodPlanks)
+for _, c in {{-30, -16, 0}, {12, -24, 0}, {-10, -32, 20}, {-44, -40, 90}, {-28, -48, 0}, {8, -52, -15}, {-10, -66, 0}, {14, -78, 0}, {-34, -74, 15}, {-20, -92, 0}, {4, -100, 10}, {-44, -98, 0}, {-8, -122, 0}, {14, -118, 90}, {-32, -124, -10}} do cover(c[1] == -10 and 9 or 7, c[1], c[2], c[3]) end
+for _, c in {{-20, -32, 90}, {-50, -60, 0}, {0, -80, 90}, {-24, -110, 90}, {12, -64, 0}} do cover(10, c[1], c[2], c[3], true) end
+box("ArenaEnd", Vector3.new(77, 16, 2), Vector3.new(-16.5, 8, -150), G3)
+-- the right side: practice. The enemy doesn't come here
+box("Divider", Vector3.new(1.5, 12, 278), Vector3.new(22, 6, -147), G3)
+box("Counter", Vector3.new(14, 3, 1.5), Vector3.new(32, 1.5, -14), BROWN, Enum.Material.WoodPlanks)
+sign("PRACTICE", Vector3.new(32, 7, -9.5), 8)
+local starts = new("Folder", {Name = "EnemySpawns"}, room)
+for _, x in {-44, -16, 12} do new("Part", {Name = "Start", Size = Vector3.new(3, 0.1, 3), Position = Vector3.new(x, 0.1, -143), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false}, starts) end
 -- mud on the left, a low tunnel and a ladder on the right
 local mudPart = box("Mud", Vector3.new(16, 0.3, 46), Vector3.new(-44, 0.1, 5), Color3.fromRGB(74, 56, 42), Enum.Material.Mud) mudPart:SetAttribute("Mud", true)
 sign("MUD", Vector3.new(-44, 4.5, -19), 5)
 box("TunnelL", Vector3.new(1, 4, 22), Vector3.new(36, 2, 8), G2) box("TunnelR", Vector3.new(1, 4, 22), Vector3.new(44, 2, 8), G2)
 box("TunnelTop", Vector3.new(9, 1, 22), Vector3.new(40, 4.9, 8), G2)
 sign("CROUCH", Vector3.new(40, 6.6, 19.2), 6)
-box("Ledge", Vector3.new(12, 10, 12), Vector3.new(48, 5, -24), G2)
-new("TrussPart", {Name = "Ladder", Size = Vector3.new(2, 12, 2), CFrame = CFrame.new(41, 6, -24), Anchored = true, Color = Color3.fromRGB(104, 76, 52), Material = Enum.Material.Wood}, room)
+box("Ledge", Vector3.new(12, 10, 12), Vector3.new(48, 5, 30), G2)
+new("TrussPart", {Name = "Ladder", Size = Vector3.new(2, 12, 2), CFrame = CFrame.new(41, 6, 30), Anchored = true, Color = Color3.fromRGB(104, 76, 52), Material = Enum.Material.Wood}, room)
 -- targets
 local targets = new("Folder", {Name = "Targets"}, room)
 local RED, RED2 = Color3.fromRGB(106, 104, 98), Color3.fromRGB(86, 84, 80)
-for i, t in {{0, -32}, {-12, -60}, {12, -100, 12}, {-4, -150}, {8, -220}} do
+for i, t in {{30, -46}, {36, -74}, {33, -114, 6}, {28, -164}, {36, -234}} do
 	local m, r = soldier("Target" .. i, RED, RED2)
 	m.Humanoid:Destroy()
 	for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.CanCollide = false end end
@@ -120,7 +137,7 @@ for i, t in {{0, -32}, {-12, -60}, {12, -100, 12}, {-4, -150}, {8, -220}} do
 	m:SetAttribute("Target", true) m:SetAttribute("Health", 100) m:SetAttribute("Down", false) m:SetAttribute("X", t[1])
 	if t[3] then m:SetAttribute("Moves", t[3]) end
 	m.Parent = targets
-	sign(math.abs(t[2]) .. "", Vector3.new(t[1] + 5, 1, t[2]), 2.6)
+	sign((math.abs(t[2]) - 14) .. "", Vector3.new(t[1] + 5, 1, t[2]), 2.6)
 end
 local bp = workspace:FindFirstChild("Baseplate") if bp then bp.CFrame = CFrame.new(0, -20, 0) bp.Transparency = 1 bp.CanCollide = false for _, d in bp:GetChildren() do if d:IsA("Texture") or d:IsA("Decal") then d.Transparency = 1 end end end
 local sp = workspace:FindFirstChildOfClass("SpawnLocation") or new("SpawnLocation", {Anchored = true}, workspace)
@@ -135,5 +152,5 @@ clear(L, "WarColor") new("ColorCorrectionEffect", {Name = "WarColor", Saturation
 for _, e in L:GetChildren() do if e:IsA("SunRaysEffect") or e:IsA("DepthOfFieldEffect") then e.Enabled = false end end
 local at = L:FindFirstChildOfClass("Atmosphere") or new("Atmosphere", {}, L)
 at.Density, at.Haze, at.Color, at.Decay, at.Glare, at.Offset = 0.42, 8, Color3.fromRGB(190, 190, 188), Color3.fromRGB(150, 150, 148), 0, 0
-workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(8, 7, -14), Vector3.new(0, 3, -32))
+workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 34, 30), Vector3.new(-16, 0, -60))
 return "ok, parts " .. #room:GetDescendants()

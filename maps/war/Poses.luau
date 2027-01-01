@@ -1,5 +1,6 @@
 -- Moves the blocky bodies of every soldier on this screen: walking, crouching, lying down and aiming. No uploaded animations needed
 local War = game:GetService("ReplicatedStorage"):WaitForChild("War")
+local S = require(War:WaitForChild("Settings"))
 local list = {}
 local sin, rad = math.sin, math.rad
 local function add(c)
@@ -7,7 +8,14 @@ local function add(c)
 	local root, torso = c:FindFirstChild("HumanoidRootPart"), c:FindFirstChild("Torso")
 	local j = root and torso and {R = root:FindFirstChild("RootJoint"), N = torso:FindFirstChild("Neck"), RS = torso:FindFirstChild("Right Shoulder"), LS = torso:FindFirstChild("Left Shoulder"), RH = torso:FindFirstChild("Right Hip"), LH = torso:FindFirstChild("Left Hip")}
 	if not (j and j.R and j.N and j.RS and j.LS and j.RH and j.LH) then return end
-	list[c] = {j = j, root = root, step = 0, walk = 0, crouch = 0, prone = 0, aim = 0, t = math.random() * 5}
+	local sound
+	if c ~= game:GetService("Players").LocalPlayer.Character then -- you can hear others coming
+		local d = S.Sounds.step
+		sound = Instance.new("Sound")
+		sound.SoundId, sound.PlaybackSpeed, sound.RollOffMinDistance, sound.RollOffMaxDistance = d[1], d[3], 12, 110
+		sound.Parent = root
+	end
+	list[c] = {sound = sound, j = j, root = root, step = 0, walk = 0, crouch = 0, prone = 0, aim = 0, t = math.random() * 5}
 end
 game:GetService("RunService").PreSimulation:Connect(function(dt)
 	for c, e in list do
@@ -18,10 +26,17 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 		local stance = c:GetAttribute("Stance")
 		local k = 1 - math.exp(-dt * 10)
 		e.walk += (math.clamp(speed / 12, 0, 1.3) - e.walk) * k
+		if c:GetAttribute("Dead") then e.walk, speed = 0, 0 end
 		e.crouch += ((stance == "Crouch" and 1 or 0) - e.crouch) * k
 		e.prone += ((stance == "Prone" and 1 or 0) - e.prone) * k
 		e.aim += ((c:GetAttribute("Aiming") and 1 or 0) - e.aim) * k
-		e.step += speed * dt * (stance == "Stand" and 0.55 or 0.85)
+		local before = math.floor(e.step * 2 / math.pi)
+		e.step += speed * dt * ((stance == "Crouch" or stance == "Prone") and 0.43 or 0.28)
+		if e.sound and speed > 2 and math.floor(e.step * 2 / math.pi) ~= before then
+			e.sound.Volume = math.clamp(speed / 15, 0.25, 1) * 0.8
+			e.sound.TimePosition = 0
+			e.sound:Play()
+		end
 		local s, w = sin(e.step * 2), math.min(e.walk, 1)
 		local pitch = c:GetAttribute("Pitch") or 0
 		local up = (1 - e.prone)
@@ -31,7 +46,10 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 		local leg = s * rad(38 * w) * up + s * rad(14 * w) * e.prone
 		e.j.RH.Transform = CFrame.Angles(0, 0, leg + rad(58) * e.crouch * up)
 		e.j.LH.Transform = CFrame.Angles(0, 0, leg + rad(46) * e.crouch * up)
-		if c:FindFirstChild("Rifle") then
+		if c:GetAttribute("Dead") then
+			e.j.RS.Transform, e.j.LS.Transform = CFrame.Angles(0, 0, rad(35)) * CFrame.Angles(rad(40), 0, 0), CFrame.Angles(0, 0, rad(-20)) * CFrame.Angles(rad(-50), 0, 0)
+			e.j.N.Transform = CFrame.Angles(0, 0, rad(25))
+		elseif c:FindFirstChild("Rifle") then
 			-- both hands on the rifle: low when walking, up when aiming
 			local raise = rad(52 + 38 * e.aim) + pitch * e.aim + sin(e.t * 1.6) * rad(1.5) + rad(80) * e.prone
 			e.j.RS.Transform = CFrame.Angles(0, 0, raise) * CFrame.Angles(0, rad(-8), 0)
@@ -44,5 +62,7 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 end)
 while true do
 	for _, p in game:GetService("Players"):GetPlayers() do if p.Character then add(p.Character) end end
+	local enemies = workspace:FindFirstChild("Enemies")
+	for _, m in enemies and enemies:GetChildren() or {} do add(m) end
 	task.wait(0.5)
 end

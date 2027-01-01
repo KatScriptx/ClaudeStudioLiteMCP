@@ -3,11 +3,13 @@ local RS, Players, Tween = game:GetService("ReplicatedStorage"), game:GetService
 local War = RS:WaitForChild("War")
 local S, Rifle = require(War.Settings), require(War.Rifle)
 local Shoot, Shown, Hit, Act = War.Shoot, War.Shown, War.Hit, War.Act
+local WarShot = game:GetService("ServerStorage"):WaitForChild("WarShot") -- the enemies listen to this
 local guns = {}
 
 local function ready(player)
 	player.CharacterAdded:Connect(function(c)
 		guns[player] = {ammo = S.Magazine, last = 0}
+		c:WaitForChild("Humanoid").BreakJointsOnDeath = false
 		c:WaitForChild("Right Arm")
 		Rifle.give(c)
 	end)
@@ -41,6 +43,7 @@ Shoot.OnServerEvent:Connect(function(player, from, way)
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = {c}
 	local hit = workspace:Raycast(from, way.Unit * S.Range, params)
+	WarShot:Fire(player, from, hit and hit.Position or from + way.Unit * 600)
 	for _, p in Players:GetPlayers() do if p ~= player then Shown:FireClient(p, c, from, hit and hit.Position or from + way.Unit * 300) end end
 	local target = hit and hit.Instance:FindFirstAncestorOfClass("Model")
 	if not target then return end
@@ -54,6 +57,7 @@ Shoot.OnServerEvent:Connect(function(player, from, way)
 		target:SetAttribute("Health", left)
 		if left <= 0 then knockDown(target) end
 	elseif human then
+		if human.Health <= 0 then return end
 		human:TakeDamage(damage)
 		left = human.Health
 	else return end

@@ -14,6 +14,7 @@ local busy, busyAt, marks = nil, 0, {}
 local aimK, crouchK, stepT, walkK, dip, dipV, mud = 0, 0, 0, 0, 0, 0, false
 local kick, kickV, back, backV, swayX, swayY = 0, 0, 0, 0, 0, 0
 local shake, lastLook, tilt = 0, nil, 0
+local scare, hurtK, hurtFrom, hurtAt, darkK, beat = 0, 0, nil, 0, 0, 0 -- danger
 
 local function play(name, where, quiet)
 	local d = S.Sounds[name]
@@ -23,7 +24,7 @@ local function play(name, where, quiet)
 	local holder
 	if where then
 		holder = Instance.new("Attachment") holder.WorldPosition = where holder.Parent = workspace.Terrain
-		s.RollOffMaxDistance = 600
+		s.RollOffMode, s.RollOffMinDistance, s.RollOffMaxDistance = Enum.RollOffMode.InverseTapered, name == "shot" and 45 or 14, 700
 	end
 	s.Parent = holder or cam
 	s:Play()
@@ -77,6 +78,14 @@ local function impact(hit)
 	p.Size, p.Color, p.Material = Vector3.new(0.16, 0.16, 0.03), Color3.fromRGB(22, 20, 18), Enum.Material.SmoothPlastic
 	p.CFrame = CFrame.lookAt(hit.Position, hit.Position + hit.Normal)
 	p.Parent = workspace.Terrain
+	local who = hit.Instance:FindFirstAncestorOfClass("Model")
+	if who and who:FindFirstChild("Torso") then -- a soldier: only some dust from the coat
+		p.Transparency = 1
+		puff(p, Color3.fromRGB(104, 98, 88), 1.3, 7, 0.5):Emit(7)
+		play("thud", hit.Position)
+		game:GetService("Debris"):AddItem(p, 2)
+		return
+	end
 	local metal = hit.Material == Enum.Material.Metal
 	puff(p, metal and Color3.fromRGB(220, 190, 130) or Color3.fromRGB(120, 104, 86), metal and 0.8 or 2.4, metal and 14 or 11, metal and 0.35 or 0.9):Emit(metal and 8 or 12)
 	play(metal and "metal" or "dirt", hit.Position)
@@ -109,6 +118,33 @@ end
 local function count() for i, b in bullets do b.BackgroundTransparency = i <= ammo and 0 or 0.85 end end
 count()
 
+-- danger on the screen: dark edges, and a mark on the side the shot came from
+local edges = {}
+for _, v in {{UDim2.fromScale(1, 0.38), UDim2.fromScale(0, 0), 90}, {UDim2.fromScale(1, 0.38), UDim2.fromScale(0, 0.62), 270}, {UDim2.fromScale(0.3, 1), UDim2.fromScale(0, 0), 0}, {UDim2.fromScale(0.3, 1), UDim2.fromScale(0.7, 0), 180}} do
+	local f = make("Frame", {Size = v[1], Position = v[2], BackgroundColor3 = Color3.fromRGB(40, 6, 4), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0})
+	make("UIGradient", {Rotation = v[3], Transparency = NumberSequence.new(0, 1)}, f)
+	table.insert(edges, f)
+end
+local compass = make("Frame", {Size = UDim2.fromOffset(250, 250), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1})
+local wedge = make("Frame", {Size = UDim2.fromOffset(74, 7), Position = UDim2.fromScale(0.5, 0), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(190, 40, 28), BackgroundTransparency = 1, BorderSizePixel = 0}, compass)
+make("UICorner", {CornerRadius = UDim.new(1, 0)}, wedge)
+local black = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, TextTransparency = 1, Font = Enum.Font.Oswald, TextSize = 30, TextColor3 = Color3.fromRGB(200, 190, 175), Text = "YOU WENT DOWN", ZIndex = 50})
+local function danger(dt)
+	hurtK *= exp(-dt * 1.6)
+	scare *= exp(-dt * 0.75)
+	local health = char and human and human.Health / human.MaxHealth or 1
+	darkK += ((1 - health) * 0.75 - darkK) * (1 - exp(-dt * 5))
+	local t = 1 - math.clamp(darkK + hurtK * 0.6 + scare * 0.14, 0, 0.92)
+	for _, f in edges do f.BackgroundTransparency = t end
+	local left = hurtFrom and 1 - (os.clock() - hurtAt) / 1.8 or 0
+	wedge.BackgroundTransparency = 1 - math.clamp(left, 0, 0.9)
+	if left > 0 then
+		local d = cam.CFrame:PointToObjectSpace(hurtFrom)
+		compass.Rotation = math.deg(math.atan2(d.X, -d.Z))
+	end
+	if health < 0.6 and os.clock() > beat then beat = os.clock() + 0.55 + health * 0.6 play("heart", nil, 1.3 - health) end
+end
+
 -- actions
 local function tell(what, value) War.Act:FireServer(what, value) end
 local function setAim(on) if aiming ~= on then aiming = on if on then running = false end tell("aim", on) end end
@@ -135,7 +171,7 @@ end
 local function look(x, y) cam.CFrame = CFrame.new(cam.CFrame.Position) * CFrame.Angles(0, rad(x), 0) * cam.CFrame.Rotation * CFrame.Angles(rad(y), 0, 0) end
 local function gunTurn() -- where the sights point, seen from the eye
 	local t = os.clock()
-	local calm = (stance == "Crouch" and S.CrouchSway or stance == "Prone" and S.ProneSway or 1) * (1 + walkK * 2.2)
+	local calm = (stance == "Crouch" and S.CrouchSway or stance == "Prone" and S.ProneSway or 1) * (1 + walkK * 2.2 + scare * S.Scare)
 	return CFrame.Angles(rad(S.Sway * calm * (sin(t * 1.15) * 0.8 + sin(t * 2.7) * 0.25)), rad(S.Sway * calm * (sin(t * 0.8 + 1) + sin(t * 2.1) * 0.2)), 0)
 end
 local function fire()
@@ -269,9 +305,46 @@ War.Hit.OnClientEvent:Connect(function(kind, down, distance)
 end)
 War.Shown.OnClientEvent:Connect(function(who, from, to)
 	play("shot", from)
-	local p = RaycastParams.new() p.FilterDescendantsInstances = {who, view}
-	local hit = workspace:Raycast(from, (to - from) * 1.02, p)
-	if hit then impact(hit) end
+	-- the flash and smoke show where he is
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Size, p.Color, p.Material = Vector3.new(0.6, 0.6, 0.9), Color3.fromRGB(255, 190, 90), Enum.Material.Neon
+	p.CFrame = CFrame.lookAt(from, to)
+	local l = Instance.new("PointLight") l.Color, l.Range, l.Brightness, l.Parent = Color3.fromRGB(255, 190, 110), 22, 5, p
+	p.Parent = workspace.Terrain
+	puff(p, Color3.fromRGB(196, 196, 190), 3.4, 7, 1.8):Emit(12)
+	task.delay(0.07, function() p.Transparency = 1 l.Enabled = false end)
+	game:GetService("Debris"):AddItem(p, 3)
+	local params = RaycastParams.new() params.FilterDescendantsInstances = {who, view}
+	local hit = workspace:Raycast(from, (to - from) * 1.02, params)
+	local far2 = (to - from).Magnitude
+	if hit and not (char and hit.Instance:IsDescendantOf(char)) then task.delay(far2 / 2400, impact, hit) end
+	-- a thin streak
+	local streak = Instance.new("Part")
+	streak.Anchored, streak.CanCollide, streak.CanQuery, streak.CanTouch, streak.CastShadow = true, false, false, false, false
+	streak.Size, streak.Color, streak.Material, streak.Transparency = Vector3.new(0.05, 0.05, math.min(14, far2)), Color3.fromRGB(255, 226, 170), Enum.Material.Neon, 0.35
+	streak.Parent = workspace.Terrain
+	task.spawn(function()
+		local t = 0
+		while t < far2 do streak.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -math.min(t + streak.Size.Z / 2, far2)) t += 1300 * Run.RenderStepped:Wait() end
+		streak:Destroy()
+	end)
+	-- it passed close to you
+	local me, line = cam.CFrame.Position, to - from
+	local k = math.clamp((me - from):Dot(line) / math.max(line:Dot(line), 0.01), 0, 1)
+	local near = from + line * k
+	local d = (near - me).Magnitude
+	if char and d < 9 then
+		if not (hit and hit.Instance:IsDescendantOf(char)) then play("crack", near) end
+		scare = math.min(1, scare + 1 - d / 12)
+		shake = math.max(shake, 1.2 - d / 9)
+	end
+end)
+War.Hurt.OnClientEvent:Connect(function(from)
+	hurtFrom, hurtAt, hurtK, scare = from, os.clock(), 1, 1
+	shake = 2.2
+	kickV += 24
+	play("hurt")
 end)
 
 local function setup(c)
@@ -280,8 +353,10 @@ local function setup(c)
 	human.UseJumpPower = true
 	count()
 	view.Parent = cam
+	hurtFrom, hurtK, scare = nil, 0, 0
+	game:GetService("TweenService"):Create(black, TweenInfo.new(0.6), {BackgroundTransparency = 1, TextTransparency = 1}):Play()
 	human.StateChanged:Connect(function(_, new) if new == Enum.HumanoidStateType.Landed then dipV -= 6 play("step") end end)
-	human.Died:Connect(function() view.Parent = nil char = nil setAim(false) end)
+	human.Died:Connect(function() view.Parent = nil char = nil setAim(false) game:GetService("TweenService"):Create(black, TweenInfo.new(1.1), {BackgroundTransparency = 0, TextTransparency = 0}):Play() end)
 end
 player.CharacterAdded:Connect(setup)
 if player.Character then task.spawn(setup, player.Character) end
@@ -289,6 +364,7 @@ if player.Character then task.spawn(setup, player.Character) end
 local LOW = {Stand = 0, Crouch = 1.15, Prone = 2}
 local lastPitch, pitchAt = 0, 0
 Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	danger(math.min(dt, 0.1))
 	if not (char and root and root.Parent) then return end
 	dt = math.min(dt, 1 / 20)
 	local now = os.clock()
