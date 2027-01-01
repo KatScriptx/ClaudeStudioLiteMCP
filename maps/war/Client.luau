@@ -165,9 +165,11 @@ local function fire()
 end
 
 -- buttons. onTap also lets Claude's playtest press them, only in Studio
+local touches = {} -- fingers that turn the view: all of them, also the ones that started on a button
 local function onPress(b, down, up)
 	b.InputBegan:Connect(function(i)
 		if i.UserInputType ~= Enum.UserInputType.Touch and i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+		if i.UserInputType == Enum.UserInputType.Touch then touches[i] = i.Position end
 		down(i)
 		local done
 		done = i:GetPropertyChangedSignal("UserInputState"):Connect(function() if i.UserInputState == Enum.UserInputState.End then done:Disconnect() if up then up() end end end)
@@ -183,8 +185,7 @@ local function button(text, size, x, y, left)
 	make("UIStroke", {Color = Color3.fromRGB(232, 228, 214), Transparency = 0.45, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, b)
 	return b
 end
-local dragging, dragAt
-local function fireDown(i) fire() if i then dragging, dragAt = i, i.Position end end
+local function fireDown() fire() end
 onPress(button("FIRE", 0.95, -1.15, -0.1), fireDown)
 onPress(button("SHOOT", 0.68, 0.6, -1.75, true), fireDown)
 local aimButton = button("AIM", 0.78, -0.02, -1.05)
@@ -211,16 +212,32 @@ task.spawn(function() -- again and again, because the jump button moves when the
 		task.wait(0.5)
 	end
 end)
-UIS.InputChanged:Connect(function(i) -- you can turn while you hold the fire button
-	if i == dragging then
-		if i.UserInputState == Enum.UserInputState.Change then
-			local d = i.Position - dragAt dragAt = i.Position
-			look(-d.X * 0.28, -d.Y * 0.28)
-		end
+-- turning. An invisible area takes the touches on the right, so Roblox's own (much faster) turning doesn't mix in
+local lookSpeed = 1
+if UIS.TouchEnabled then
+	local under = Instance.new("ScreenGui")
+	under.Name, under.ResetOnSpawn, under.IgnoreGuiInset, under.DisplayOrder = "WarLook", false, true, -10
+	under.Parent = player.PlayerGui
+	local area = make("Frame", {Name = "Area", Size = UDim2.fromScale(0.6, 1), Position = UDim2.fromScale(0.4, 0), BackgroundTransparency = 1, Active = true}, under)
+	area.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.Touch then touches[i] = i.Position end end)
+	local bar = make("Frame", {Size = UDim2.fromOffset(150, 34), Position = UDim2.new(1, -12, 0, 14), AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = Color3.fromRGB(24, 24, 24), BackgroundTransparency = 0.5, BorderSizePixel = 0})
+	make("UICorner", {CornerRadius = UDim.new(0, 8)}, bar)
+	local word = make("TextLabel", {Size = UDim2.new(1, -72, 1, 0), Position = UDim2.fromOffset(36, 0), BackgroundTransparency = 1, Font = Enum.Font.Oswald, TextSize = 15, TextColor3 = Color3.fromRGB(232, 228, 214), Text = "LOOK 1.0"}, bar)
+	for _, v in {{"-", 0, -0.1}, {"+", 1, 0.1}} do
+		local b = make("TextButton", {Name = v[1], Text = v[1], Size = UDim2.new(0, 36, 1, 0), Position = UDim2.fromScale(v[2], 0), AnchorPoint = Vector2.new(v[2], 0), BackgroundTransparency = 1, Font = Enum.Font.Oswald, TextSize = 24, TextColor3 = Color3.fromRGB(232, 228, 214)}, bar)
+		onPress(b, function() lookSpeed = math.clamp(lookSpeed + v[3], 0.3, 2.5) word.Text = string.format("LOOK %.1f", lookSpeed) end)
 	end
+end
+UIS.InputChanged:Connect(function(i)
+	local was = touches[i]
+	if not was then return end
+	local d = i.Position - was
+	touches[i] = i.Position
+	local k = (S.Look + (S.AimLook - S.Look) * smooth(aimK)) * lookSpeed
+	look(-d.X * k, -d.Y * k * 0.8)
 end)
 UIS.InputEnded:Connect(function(i, _)
-	if i == dragging then dragging = nil end
+	touches[i] = nil
 	if i.UserInputType == Enum.UserInputType.MouseButton2 then setAim(false) end
 	if i.KeyCode == Enum.KeyCode.LeftShift then running = false end
 end)

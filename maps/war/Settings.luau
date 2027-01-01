@@ -9,6 +9,7 @@ return {
 	Sway = 0.42, CrouchSway = 0.6, ProneSway = 0.3, -- how much the sights drift when aiming, in degrees. Crouch and prone multiply it
 	Kick = 3.1, AimKick = 2.2, -- how far the view jumps up, in degrees
 	AimTime = 0.24, FieldOfView = 75, AimFieldOfView = 44,
+	Look = 0.45, AimLook = 0.2, -- touch: degrees the view turns for each pixel you slide. The player can change it with - and +
 	Sounds = { -- sound, volume, pitch
 		shot = {"rbxassetid://103104730555203", 1, 1},
 		bolt = {"rbxassetid://93265832279166", 0.8, 1},
