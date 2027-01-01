@@ -8,6 +8,7 @@ local folder = workspace:WaitForChild("Trucks")
 local cam = workspace.CurrentCamera
 local exp, rad = math.exp, math.rad
 local function ready(t) return t:FindFirstChild("Body") and t.Body:FindFirstChild("Push4") and t:FindFirstChild("Seat6") end
+local function taken(t, i) local s = t:FindFirstChild("Seat" .. i) local h = s and s.Occupant return h ~= nil and h.Health > 0 end
 local function wrap(a) return (a + math.pi) % (2 * math.pi) - math.pi end
 local function me() local c = player.Character local h = c and c:FindFirstChildOfClass("Humanoid") return c, h, c and c:FindFirstChild("HumanoidRootPart") end
 
@@ -168,7 +169,7 @@ Run:BindToRenderStep("WarTruck", Enum.RenderPriority.Camera.Value + 2, function(
 	brakeB.BackgroundTransparency = braking and 0.15 or 0.5
 	meter.Visible = driver
 	out.Visible = mine ~= nil and not driver
-	wheel.Visible = mine ~= nil and not driver and mine.Seat1.Occupant == nil
+	wheel.Visible = mine ~= nil and not driver and not taken(mine, 1)
 	-- the closest truck you can get into
 	near = nil
 	if root and not mine and h.Health > 0 then
@@ -177,14 +178,14 @@ Run:BindToRenderStep("WarTruck", Enum.RenderPriority.Camera.Value + 2, function(
 				local p = Drive.origin(q):PointToObjectSpace(root.Position)
 				if math.abs(p.X) < 10 and math.abs(p.Z) < 15 and math.abs(p.Y) < 9 then
 					local free = false
-					for i = 1, 6 do if not q["Seat" .. i].Occupant then free = true end end
+					for i = 1, 6 do if not taken(q, i) then free = true end end
 					if free then near = q end
 				end
 			end
 		end
 	end
 	enter.Visible = near ~= nil
-	if near then enter.Text = near.Seat1.Occupant and "GET IN" or "DRIVE" end
+	if near then enter.Text = taken(near, 1) and "GET IN" or "DRIVE" end
 	if not driver then return end
 	local o = Drive.origin(mine)
 	meter.Text = math.floor(math.abs(speed) + 0.5) .. " km/h"

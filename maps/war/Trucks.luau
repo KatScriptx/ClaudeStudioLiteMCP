@@ -30,7 +30,9 @@ local function home(t)
 	park(t)
 	t.model.Body.CFrame = CFrame.fromMatrix(mid, look:Cross(up), up) * Drive.Body
 end
-local function riders(t) local n = 0 for _, s in t.seats do if s.Occupant then n += 1 end end return n end
+-- who sits there. Somebody who died doesn't count
+local function sitter(s) local h = s.Occupant return h and h.Health > 0 and h:IsDescendantOf(workspace) and h or nil end
+local function riders(t) local n = 0 for _, s in t.seats do if sitter(s) then n += 1 end end return n end
 -- nobody at the wheel: it rolls out, and then it stands still
 local function release(t)
 	local body = t.model.Body
@@ -39,7 +41,7 @@ local function release(t)
 	local run = {}
 	t.run = run
 	local state, began = {}, os.clock()
-	while t.run == run and not t.seats[1].Occupant do
+	while t.run == run and not sitter(t.seats[1]) do
 		Drive.step(t.model, Run.PreSimulation:Wait(), 0, 0, true, state)
 		local fast = body.AssemblyLinearVelocity.Magnitude
 		if os.clock() - began > 0.5 and fast < 1.2 or os.clock() - began > 7 then park(t) break end
@@ -80,7 +82,7 @@ local function sit(t, i, human)
 end
 local function seatChanged(t, i)
 	local seat = t.seats[i]
-	local now = seat.Occupant
+	local now = sitter(seat)
 	local was = t.who[i]
 	t.who[i] = now
 	if was and was ~= now then
@@ -91,7 +93,7 @@ local function seatChanged(t, i)
 			for _, l in t.lights do l.Enabled = false end
 			task.spawn(release, t)
 		end
-		if c and not moving[c] then
+		if c and c.Parent and not moving[c] then
 			c:SetAttribute("Seat", nil)
 			if was.Health > 0 then
 				local p = outside(t, i)
@@ -115,6 +117,24 @@ for n, h in S.Truck.Homes do
 	home(t)
 	for i, s in t.seats do s:GetPropertyChangedSignal("Occupant"):Connect(function() seatChanged(t, i) end) end
 end
+-- he died or left the game: his seat is free again. The old seat can keep holding on to him, so a new one comes in its place
+local function vacate(human)
+	for _, t in trucks do
+		for i, s in t.seats do
+			if s.Occupant ~= human and t.who[i] ~= human then continue end
+			local new = s:Clone()
+			new:ClearAllChildren()
+			s.Name = "Old"
+			new.Parent = t.model
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1, w.Parent = t.model.Body, new, new
+			t.seats[i] = new
+			new:GetPropertyChangedSignal("Occupant"):Connect(function() seatChanged(t, i) end)
+			s:Destroy()
+			seatChanged(t, i)
+		end
+	end
+end
 
 local function leave(human)
 	local weld = human.SeatPart and human.SeatPart:FindFirstChild("SeatWeld")
@@ -132,16 +152,16 @@ event.OnServerEvent:Connect(function(player, what, value)
 		if not t or moving[c] or (root.Position - t.model.Body.Position).Magnitude > 24 then return end
 		if mine then
 			-- from the back to the empty seat at the wheel
-			if mine ~= t or t.seats[1].Occupant then return end
+			if mine ~= t or sitter(t.seats[1]) then return end
 			moving[c] = true
 			leave(human)
 			task.wait(0.15)
-			if human.Health > 0 and not t.seats[1].Occupant then sit(t, 1, human) end
+			if human.Health > 0 and not sitter(t.seats[1]) then sit(t, 1, human) end
 			task.wait(0.1)
 			moving[c] = nil
 			return
 		end
-		for i, s in t.seats do if not s.Occupant then sit(t, i, human) return end end
+		for i, s in t.seats do if not sitter(s) then sit(t, i, human) return end end
 	elseif what == "out" and mine then leave(human)
 	elseif what == "steer" and mine and seat == mine.seats[1] and type(value) == "number" and value == value then mine.model:SetAttribute("Steer", math.clamp(value, -1, 1))
 	elseif what == "horn" and mine and seat == mine.seats[1] and os.clock() - (mine.horn or 0) > 0.5 then
@@ -153,8 +173,9 @@ end)
 local function watch(player)
 	player.CharacterAdded:Connect(function(c)
 		local human = c:WaitForChild("Humanoid")
-		human.Died:Once(function() leave(human) c:SetAttribute("Seat", nil) end)
+		human.Died:Once(function() vacate(human) c:SetAttribute("Seat", nil) end)
 	end)
+	player.CharacterRemoving:Connect(function(c) local h = c:FindFirstChildOfClass("Humanoid") if h then vacate(h) end end)
 end
 Players.PlayerAdded:Connect(watch)
 for _, p in Players:GetPlayers() do watch(p) end
@@ -166,7 +187,7 @@ task.spawn(function()
 		local enemies = workspace:FindFirstChild("Enemies")
 		if not enemies then continue end
 		for m, t in trucks do
-			local driver = t.seats[1].Occupant
+			local driver = sitter(t.seats[1])
 			if not driver or m.Body.AssemblyLinearVelocity.Magnitude < 15 then continue end
 			local o = Drive.origin(m)
 			for _, e in enemies:GetChildren() do
