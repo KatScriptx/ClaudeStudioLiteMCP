@@ -1,0 +1,136 @@
+local get, base = ...
+assert(game.Name == "Nations of Warfare", "wrong place: " .. game.Name)
+local RS, SS, SP = game.ReplicatedStorage, game.ServerScriptService, game.StarterPlayer
+local function new(class, props, parent) local o = Instance.new(class) for k, v in props do o[k] = v end o.Parent = parent return o end
+local function clear(parent, name) local o = parent:FindFirstChild(name) if o then o:Destroy() end end
+local code = {}
+for _, f in {"Settings", "Rifle", "Server", "Poses", "Client"} do
+	code[f] = get(base .. f .. ".luau")
+	assert(#code[f] > 500 and loadstring(code[f]), "bad " .. f)
+end
+-- scripts
+clear(RS, "War")
+local War = new("Folder", {Name = "War"}, RS)
+for _, n in {"Shoot", "Shown", "Hit", "Act"} do new("RemoteEvent", {Name = n}, War) end
+for _, n in {"Settings", "Rifle"} do new("ModuleScript", {Name = n, Source = code[n]}, War) end
+clear(SS, "WarServer") new("Script", {Name = "WarServer", Source = code.Server}, SS)
+local SPS = SP.StarterPlayerScripts
+clear(SPS, "WarClient") new("LocalScript", {Name = "WarClient", Source = code.Client}, SPS)
+clear(SPS, "WarPoses") new("LocalScript", {Name = "WarPoses", Source = code.Poses}, SPS)
+SP.CameraMode = Enum.CameraMode.LockFirstPerson
+
+-- the classic blocky R6 soldier
+local COAT, COAT2, SKIN, LEATHER, STEEL = Color3.fromRGB(84, 92, 78), Color3.fromRGB(70, 77, 66), Color3.fromRGB(234, 192, 134), Color3.fromRGB(92, 60, 40), Color3.fromRGB(78, 84, 82)
+local F, SM = Enum.Material.Fabric, Enum.Material.SmoothPlastic
+local function soldier(name, coat, coat2)
+	local m = Instance.new("Model") m.Name = name
+	local function limb(n, size, at, color, mat)
+		return new("Part", {Name = n, Size = size, CFrame = CFrame.new(at), Color = color, Material = mat or F, TopSurface = "Smooth", BottomSurface = "Smooth"}, m)
+	end
+	local root = limb("HumanoidRootPart", Vector3.new(2, 2, 1), Vector3.new(0, 3, 0), coat) root.Transparency = 1
+	local torso = limb("Torso", Vector3.new(2, 2, 1), Vector3.new(0, 3, 0), coat)
+	local head = limb("Head", Vector3.new(2, 1, 1), Vector3.new(0, 4.5, 0), SKIN, SM)
+	new("SpecialMesh", {MeshType = Enum.MeshType.Head, Scale = Vector3.new(1.25, 1.25, 1.25)}, head)
+	new("Decal", {Name = "face", Texture = "rbxasset://textures/face.png"}, head)
+	local ra = limb("Right Arm", Vector3.new(1, 2, 1), Vector3.new(1.5, 3, 0), coat)
+	local la = limb("Left Arm", Vector3.new(1, 2, 1), Vector3.new(-1.5, 3, 0), coat)
+	local rl = limb("Right Leg", Vector3.new(1, 2, 1), Vector3.new(0.5, 1, 0), coat2)
+	local ll = limb("Left Leg", Vector3.new(1, 2, 1), Vector3.new(-0.5, 1, 0), coat2)
+	local function joint(n, parent, a, b, c0, c1) new("Motor6D", {Name = n, Part0 = a, Part1 = b, C0 = c0, C1 = c1}, parent) end
+	local flat = CFrame.new(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0)
+	joint("RootJoint", root, root, torso, flat, flat)
+	joint("Neck", torso, torso, head, CFrame.new(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0), CFrame.new(0, -0.5, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0))
+	joint("Right Shoulder", torso, torso, ra, CFrame.new(1, 0.5, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), CFrame.new(-0.5, 0.5, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0))
+	joint("Left Shoulder", torso, torso, la, CFrame.new(-1, 0.5, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), CFrame.new(0.5, 0.5, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0))
+	joint("Right Hip", torso, torso, rl, CFrame.new(1, -1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), CFrame.new(0.5, 1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0))
+	joint("Left Hip", torso, torso, ll, CFrame.new(-1, -1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), CFrame.new(-0.5, 1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0))
+	-- the gear
+	local function gear(n, on, size, at, color, mat, tag, shape)
+		local p = new("Part", {Name = n, Size = size, Color = color, Material = mat, CanCollide = false, CanTouch = false, Massless = true, TopSurface = "Smooth", BottomSurface = "Smooth"}, m)
+		if shape then p.Shape = shape end
+		p.CFrame = on.CFrame * at
+		new("Weld", {Part0 = on, Part1 = p, C0 = at}, p)
+		if tag then p:SetAttribute(tag, true) end
+		if tag == "Below" then p:SetAttribute("Body", true) end
+		return p
+	end
+	local turn = CFrame.Angles(0, 0, math.rad(90))
+	gear("HelmetBrim", head, Vector3.new(0.12, 1.95, 1.95), CFrame.new(0, 0.36, 0) * turn, STEEL, Enum.Material.Metal, "Head", "Cylinder")
+	gear("HelmetMid", head, Vector3.new(0.22, 1.42, 1.42), CFrame.new(0, 0.5, 0) * turn, STEEL, Enum.Material.Metal, "Head", "Cylinder")
+	gear("HelmetTop", head, Vector3.new(0.2, 1.1, 1.1), CFrame.new(0, 0.68, 0) * turn, STEEL, Enum.Material.Metal, "Head", "Cylinder")
+	gear("Collar", torso, Vector3.new(1.3, 0.22, 1.12), CFrame.new(0, 0.95, 0), coat2, F, "Body")
+	gear("Belt", torso, Vector3.new(2.08, 0.24, 1.1), CFrame.new(0, -0.62, 0), LEATHER, SM, "Below")
+	gear("Buckle", torso, Vector3.new(0.3, 0.26, 0.06), CFrame.new(0, -0.62, -0.56), Color3.fromRGB(176, 148, 84), Enum.Material.Metal, "Below")
+	for _, x in {-0.72, -0.42, 0.42, 0.72} do gear("Pouch", torso, Vector3.new(0.26, 0.34, 0.2), CFrame.new(x, -0.66, -0.62), LEATHER, SM, "Below") end
+	for _, x in {-0.55, 0.55} do gear("Strap", torso, Vector3.new(0.16, 1.55, 1.06), CFrame.new(x, 0.25, 0), LEATHER, SM, "Body") end
+	for i = 0, 3 do gear("Button", torso, Vector3.new(0.09, 0.09, 0.05), CFrame.new(0, 0.62 - i * 0.32, -0.52), Color3.fromRGB(176, 148, 84), Enum.Material.Metal, "Body") end
+	gear("Pack", torso, Vector3.new(1.3, 1.15, 0.5), CFrame.new(0, 0.2, 0.76), Color3.fromRGB(112, 96, 70), F, "Body")
+	gear("Roll", torso, Vector3.new(1.6, 0.4, 0.4), CFrame.new(0, 0.9, 0.78), Color3.fromRGB(98, 84, 62), F, "Body", "Cylinder")
+	for _, l in {rl, ll} do
+		gear("Skirt", l, Vector3.new(1.06, 0.85, 1.1), CFrame.new(0, 0.6, 0), coat, F, "Below")
+		gear("Boot", l, Vector3.new(1.05, 0.5, 1.12), CFrame.new(0, -0.76, -0.03), Color3.fromRGB(46, 36, 30), SM, "Below")
+	end
+	for _, a in {ra, la} do gear("Hand", a, Vector3.new(1.02, 0.36, 1.02), CFrame.new(0, -0.83, 0), SKIN, SM) end
+	new("Humanoid", {Name = "Humanoid", RigType = Enum.HumanoidRigType.R6, DisplayDistanceType = "None", HealthDisplayType = "AlwaysOff"}, m)
+	m.PrimaryPart = root
+	return m, root
+end
+clear(SP, "StarterCharacter")
+soldier("StarterCharacter", COAT, COAT2).Parent = SP
+SP.LoadCharacterAppearance = false
+
+-- the gray room
+clear(workspace, "GrayRoom")
+local room = new("Folder", {Name = "GrayRoom"}, workspace)
+local G1, G2, G3 = Color3.fromRGB(120, 122, 124), Color3.fromRGB(96, 98, 101), Color3.fromRGB(140, 142, 144)
+local function box(n, size, at, color, mat, turn) return new("Part", {Name = n, Size = size, CFrame = CFrame.new(at) * (turn or CFrame.identity), Color = color or G1, Material = mat or Enum.Material.Concrete, Anchored = true, TopSurface = "Smooth", BottomSurface = "Smooth"}, room) end
+local function sign(text, at, size)
+	local p = box("Sign", Vector3.new(size or 6, 2, 0.2), at, Color3.fromRGB(40, 41, 43), SM, CFrame.Angles(0, math.pi, 0))
+	local g = new("SurfaceGui", {Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 40}, p)
+	new("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = text, TextScaled = true, Font = Enum.Font.Oswald, TextColor3 = Color3.fromRGB(230, 226, 214)}, g)
+end
+box("Floor", Vector3.new(110, 2, 330), Vector3.new(0, -1, -120), G1)
+for i = 0, 15 do box("Line", Vector3.new(110, 0.05, 0.3), Vector3.new(0, 0.02, 30 - i * 20), G2, SM) end
+box("WallL", Vector3.new(2, 24, 330), Vector3.new(-56, 11, -120), G3)
+box("WallR", Vector3.new(2, 24, 330), Vector3.new(56, 11, -120), G3)
+box("WallBack", Vector3.new(114, 24, 2), Vector3.new(0, 11, 46), G3)
+box("WallEnd", Vector3.new(114, 24, 2), Vector3.new(0, 11, -286), G2)
+-- a shooting line to lean on, and cover
+box("Counter", Vector3.new(26, 3, 1.5), Vector3.new(0, 1.5, -2), Color3.fromRGB(104, 86, 66), Enum.Material.WoodPlanks)
+for _, c in {{-20, -40}, {17, -62}, {-9, -84}, {24, -112}, {-22, -135}} do box("Cover", Vector3.new(7, 4, 2), Vector3.new(c[1], 2, c[2]), G2) end
+-- mud on the left, a low tunnel and a ladder on the right
+local mudPart = box("Mud", Vector3.new(16, 0.3, 46), Vector3.new(-44, 0.1, 5), Color3.fromRGB(74, 56, 42), Enum.Material.Mud) mudPart:SetAttribute("Mud", true)
+sign("MUD", Vector3.new(-44, 4.5, -19), 5)
+box("TunnelL", Vector3.new(1, 4, 22), Vector3.new(36, 2, 8), G2) box("TunnelR", Vector3.new(1, 4, 22), Vector3.new(44, 2, 8), G2)
+box("TunnelTop", Vector3.new(9, 1, 22), Vector3.new(40, 4.9, 8), G2)
+sign("CROUCH", Vector3.new(40, 6.6, 19.2), 6)
+box("Ledge", Vector3.new(12, 10, 12), Vector3.new(48, 5, -24), G2)
+new("TrussPart", {Name = "Ladder", Size = Vector3.new(2, 12, 2), CFrame = CFrame.new(41, 6, -24), Anchored = true, Color = Color3.fromRGB(104, 76, 52), Material = Enum.Material.Wood}, room)
+-- targets
+local targets = new("Folder", {Name = "Targets"}, room)
+local RED, RED2 = Color3.fromRGB(106, 104, 98), Color3.fromRGB(86, 84, 80)
+for i, t in {{0, -32}, {-12, -60}, {12, -100, 12}, {-4, -150}, {8, -220}} do
+	local m, r = soldier("Target" .. i, RED, RED2)
+	m.Humanoid:Destroy()
+	for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.CanCollide = false end end
+	r.Anchored = true
+	local shift = CFrame.new(t[1], 0, t[2]) * CFrame.Angles(0, math.pi, 0)
+	for _, d in m:GetDescendants() do if d:IsA("BasePart") then d.CFrame = shift * d.CFrame end end
+	m:SetAttribute("Target", true) m:SetAttribute("Health", 100) m:SetAttribute("Down", false) m:SetAttribute("X", t[1])
+	if t[3] then m:SetAttribute("Moves", t[3]) end
+	m.Parent = targets
+	sign(math.abs(t[2]) .. "", Vector3.new(t[1] + 5, 1, t[2]), 2.6)
+end
+local bp = workspace:FindFirstChild("Baseplate") if bp then bp.CFrame = CFrame.new(0, -20, 0) bp.Transparency = 1 bp.CanCollide = false for _, d in bp:GetChildren() do if d:IsA("Texture") or d:IsA("Decal") then d.Transparency = 1 end end end
+local sp = workspace:FindFirstChildOfClass("SpawnLocation") or new("SpawnLocation", {Anchored = true}, workspace)
+sp.Size = Vector3.new(8, 0.2, 8) sp.CFrame = CFrame.new(0, 0.1, 14) sp.Transparency = 1 sp.CanCollide = false sp.Duration = 0
+for _, d in sp:GetChildren() do if d:IsA("Decal") then d:Destroy() end end
+-- a gray, cloudy light
+local L = game.Lighting
+L.ClockTime, L.Brightness, L.OutdoorAmbient, L.Ambient = 13, 1.6, Color3.fromRGB(122, 127, 134), Color3.fromRGB(96, 99, 104)
+L.ExposureCompensation, L.ShadowSoftness = 0, 0.8
+for _, e in L:GetChildren() do if e:IsA("SunRaysEffect") or e:IsA("DepthOfFieldEffect") then e.Enabled = false end end
+local at = L:FindFirstChildOfClass("Atmosphere") or new("Atmosphere", {}, L)
+at.Density, at.Haze, at.Color, at.Decay, at.Glare, at.Offset = 0.32, 2.2, Color3.fromRGB(168, 173, 180), Color3.fromRGB(110, 115, 122), 0, 0
+workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(8, 7, -14), Vector3.new(0, 3, -32))
+return "ok, parts " .. #room:GetDescendants()

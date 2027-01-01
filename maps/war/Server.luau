@@ -1,0 +1,85 @@
+-- The server: checks every shot, hurts what was hit, and tells the other players
+local RS, Players, Tween = game:GetService("ReplicatedStorage"), game:GetService("Players"), game:GetService("TweenService")
+local War = RS:WaitForChild("War")
+local S, Rifle = require(War.Settings), require(War.Rifle)
+local Shoot, Shown, Hit, Act = War.Shoot, War.Shown, War.Hit, War.Act
+local guns = {}
+
+local function ready(player)
+	player.CharacterAdded:Connect(function(c)
+		guns[player] = {ammo = S.Magazine, last = 0}
+		c:WaitForChild("Right Arm")
+		Rifle.give(c)
+	end)
+end
+Players.PlayerAdded:Connect(ready)
+for _, p in Players:GetPlayers() do ready(p) if p.Character then guns[p] = {ammo = S.Magazine, last = 0} Rifle.give(p.Character) end end
+Players.PlayerRemoving:Connect(function(p) guns[p] = nil end)
+
+local function good(v) return typeof(v) == "Vector3" and v.X == v.X and v.Y == v.Y and v.Z == v.Z end
+local function knockDown(target)
+	target:SetAttribute("Down", true)
+	local root = target.HumanoidRootPart
+	local up = target:GetAttribute("Home") or root.CFrame
+	target:SetAttribute("Home", up)
+	local foot = root.CFrame * CFrame.new(0, -3, 0)
+	Tween:Create(root, TweenInfo.new(0.45, Enum.EasingStyle.Bounce), {CFrame = foot * CFrame.Angles(math.rad(88), 0, 0) * CFrame.new(0, 3, 0)}):Play()
+	task.delay(3, function()
+		Tween:Create(root, TweenInfo.new(0.5), {CFrame = foot * CFrame.new(0, 3, 0)}):Play()
+		task.wait(0.5)
+		target:SetAttribute("Health", 100)
+		target:SetAttribute("Down", false)
+	end)
+end
+Shoot.OnServerEvent:Connect(function(player, from, way)
+	local gun, c = guns[player], player.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart")
+	if not (gun and root and good(from) and good(way)) or way.Magnitude < 0.5 then return end
+	if gun.ammo < 1 or os.clock() - gun.last < S.BoltTime * 0.8 or (from - root.Position).Magnitude > 7 then return end
+	gun.ammo -= 1
+	gun.last = os.clock()
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = {c}
+	local hit = workspace:Raycast(from, way.Unit * S.Range, params)
+	for _, p in Players:GetPlayers() do if p ~= player then Shown:FireClient(p, c, from, hit and hit.Position or from + way.Unit * 300) end end
+	local target = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+	if not target then return end
+	local part = hit.Instance.Name
+	local damage = (part == "Head" or hit.Instance:GetAttribute("Head")) and S.HeadDamage or (part == "Torso" or hit.Instance:GetAttribute("Body")) and S.BodyDamage or S.LimbDamage
+	local human = target:FindFirstChildOfClass("Humanoid")
+	local left
+	if target:GetAttribute("Target") then
+		if target:GetAttribute("Down") then return end
+		left = target:GetAttribute("Health") - damage
+		target:SetAttribute("Health", left)
+		if left <= 0 then knockDown(target) end
+	elseif human then
+		human:TakeDamage(damage)
+		left = human.Health
+	else return end
+	Hit:FireClient(player, damage >= S.HeadDamage and "head" or "body", left <= 0, math.floor((hit.Position - from).Magnitude))
+end)
+Act.OnServerEvent:Connect(function(player, what, value)
+	local gun, c = guns[player], player.Character
+	if what == "reload" and gun then
+		local mine = gun
+		task.delay(S.ReloadTime * 0.75, function() mine.ammo = S.Magazine end)
+	elseif what == "stance" and c and (value == "Stand" or value == "Crouch" or value == "Prone") then c:SetAttribute("Stance", value)
+	elseif what == "aim" and c then c:SetAttribute("Aiming", value == true)
+	elseif what == "pitch" and c and type(value) == "number" and value == value then c:SetAttribute("Pitch", math.clamp(value, -1.4, 1.4)) end
+end)
+-- one target walks from side to side
+for _, t in workspace:WaitForChild("GrayRoom").Targets:GetChildren() do
+	local move = t:GetAttribute("Moves")
+	if move then task.spawn(function()
+		local root, side = t.HumanoidRootPart, 1
+		while t.Parent do
+			if not t:GetAttribute("Down") then
+				root.CFrame += Vector3.new(side * 0.1 * move / 10, 0, 0)
+				local x = root.Position.X - t:GetAttribute("X")
+				if math.abs(x) > move then side = -math.sign(x) end
+			end
+			task.wait()
+		end
+	end) end
+end

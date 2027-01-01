@@ -1,0 +1,356 @@
+-- First person: the view, moving, the rifle in your hands and the buttons
+local RS, Players, UIS, Run = game:GetService("ReplicatedStorage"), game:GetService("Players"), game:GetService("UserInputService"), game:GetService("RunService")
+local player = Players.LocalPlayer
+local War = RS:WaitForChild("War")
+local S, Rifle = require(War:WaitForChild("Settings")), require(War:WaitForChild("Rifle"))
+local cam = workspace.CurrentCamera
+local rad, sin, cos, exp = math.rad, math.sin, math.cos, math.exp
+local function smooth(x) x = math.clamp(x, 0, 1) return x * x * (3 - 2 * x) end
+local function bell(x, a, b, c, d) return smooth((x - a) / (b - a)) - smooth((x - c) / (d - c)) end -- 0, up from a to b, down from c to d
+
+local char, human, root
+local stance, aiming, running, ammo = "Stand", false, false, S.Magazine
+local busy, busyAt, marks = nil, 0, {}
+local aimK, crouchK, stepT, walkK, dip, dipV, mud = 0, 0, 0, 0, 0, 0, false
+local kick, kickV, back, backV, swayX, swayY = 0, 0, 0, 0, 0, 0
+local shake, lastLook, tilt = 0, nil, 0
+
+local function play(name, where, quiet)
+	local d = S.Sounds[name]
+	if not d then return end
+	local s = Instance.new("Sound")
+	s.SoundId, s.Volume, s.PlaybackSpeed = d[1], d[2] * (quiet or 1), d[3] * (0.96 + math.random() * 0.08)
+	local holder
+	if where then
+		holder = Instance.new("Attachment") holder.WorldPosition = where holder.Parent = workspace.Terrain
+		s.RollOffMaxDistance = 600
+	end
+	s.Parent = holder or cam
+	s:Play()
+	game:GetService("Debris"):AddItem(holder or s, 6)
+end
+
+-- the rifle and the arms in front of the camera
+local view = Instance.new("Model") view.Name = "View"
+local gun, gunParts = Rifle.make()
+gun.Parent = view
+for _, v in gunParts do v[1].Anchored = true end
+local clip = gun.Clip
+local function block(name, size, color, material)
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Color, p.Material, p.Anchored = name, size, color, material, true
+	p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = false, false, false, false
+	p.Parent = view
+	return p
+end
+local COAT, SKIN = Color3.fromRGB(84, 92, 78), Color3.fromRGB(234, 192, 134)
+local arms = {}
+for _, side in {"Right", "Left"} do
+	arms[side] = {sleeve = block(side .. "Sleeve", Vector3.new(0.36, 0.36, 1.5), COAT, Enum.Material.Fabric), cuff = block(side .. "Cuff", Vector3.new(0.39, 0.39, 0.12), Color3.fromRGB(66, 73, 62), Enum.Material.Fabric), hand = block(side .. "Hand", Vector3.new(0.34, 0.34, 0.3), SKIN, Enum.Material.SmoothPlastic)}
+end
+local function setArm(a, shoulder, hand)
+	local cf = CFrame.lookAt(hand, shoulder, cam.CFrame.UpVector)
+	a.hand.CFrame = cf
+	a.cuff.CFrame = cf * CFrame.new(0, 0, -0.18)
+	a.sleeve.CFrame = cf * CFrame.new(0, 0, -0.9)
+end
+local flash = block("Flash", Vector3.new(0.35, 0.35, 0.5), Color3.fromRGB(255, 190, 90), Enum.Material.Neon)
+flash.Transparency = 1
+local light = Instance.new("PointLight") light.Color, light.Range, light.Brightness, light.Enabled = Color3.fromRGB(255, 190, 110), 18, 4, false light.Parent = flash
+local function puff(parent, color, size, speed, life)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.Color = "rbxasset://textures/particles/smoke_main.dds", ColorSequence.new(color)
+	e.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, size * 0.3), NumberSequenceKeypoint.new(1, size)})
+	e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1)})
+	e.Lifetime, e.Speed, e.SpreadAngle, e.Rate, e.Enabled = NumberRange.new(life * 0.6, life), NumberRange.new(speed * 0.4, speed), Vector2.new(25, 25), 0, false
+	e.Rotation, e.RotSpeed, e.Drag, e.LightInfluence = NumberRange.new(0, 360), NumberRange.new(-40, 40), 3, 1
+	e.EmissionDirection = Enum.NormalId.Front
+	e.Parent = parent
+	return e
+end
+local smoke = puff(flash, Color3.fromRGB(190, 190, 185), 1.6, 6, 1.1)
+
+-- where a bullet lands
+local function impact(hit)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Size, p.Color, p.Material = Vector3.new(0.16, 0.16, 0.03), Color3.fromRGB(22, 20, 18), Enum.Material.SmoothPlastic
+	p.CFrame = CFrame.lookAt(hit.Position, hit.Position + hit.Normal)
+	p.Parent = workspace.Terrain
+	local metal = hit.Material == Enum.Material.Metal
+	puff(p, metal and Color3.fromRGB(220, 190, 130) or Color3.fromRGB(120, 104, 86), metal and 0.8 or 2.4, metal and 14 or 11, metal and 0.35 or 0.9):Emit(metal and 8 or 12)
+	play(metal and "metal" or "dirt", hit.Position)
+	game:GetService("Debris"):AddItem(p, 12)
+end
+
+-- the screen
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset = "WarHud", false, true
+gui.Parent = player:WaitForChild("PlayerGui")
+local function make(class, props, parent) local o = Instance.new(class) for k, v in props do o[k] = v end o.Parent = parent or gui return o end
+local dot = make("Frame", {Size = UDim2.fromOffset(4, 4), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(225, 222, 210), BackgroundTransparency = 0.35, BorderSizePixel = 0})
+make("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
+local mark = make("Frame", {Size = UDim2.fromOffset(26, 26), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false})
+for _, r in {45, -45} do for _, o in {-1, 1} do
+	local a = rad(r)
+	make("Frame", {Size = UDim2.fromOffset(9, 2), Position = UDim2.new(0.5, cos(a) * 10 * o, 0.5, sin(a) * 10 * o), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = r, BorderSizePixel = 0}, mark)
+end end
+local far = make("TextLabel", {Size = UDim2.fromOffset(200, 18), Position = UDim2.new(0.5, 0, 0.5, 34), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Font = Enum.Font.Oswald, TextSize = 16, TextColor3 = Color3.fromRGB(225, 222, 210), TextStrokeTransparency = 0.6, Text = ""})
+local rounds = make("Frame", {Size = UDim2.fromOffset(100, 34), Position = UDim2.new(0.5, 0, 1, -14), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1})
+local bullets = {}
+for i = 1, S.Magazine do
+	local b = make("Frame", {Size = UDim2.fromOffset(8, 28), Position = UDim2.fromOffset((i - 1) * 16 + 10, 2), BackgroundColor3 = Color3.fromRGB(198, 156, 84), BorderSizePixel = 0}, rounds)
+	make("UICorner", {CornerRadius = UDim.new(0.5, 0)}, b)
+	make("UIStroke", {Color = Color3.fromRGB(20, 18, 16), Thickness = 1.5}, b)
+	bullets[i] = b
+end
+local function count() for i, b in bullets do b.BackgroundTransparency = i <= ammo and 0 or 0.85 end end
+count()
+
+-- actions
+local function tell(what, value) War.Act:FireServer(what, value) end
+local function setAim(on) if aiming ~= on then aiming = on if on then running = false end tell("aim", on) end end
+local function canStand()
+	if not root then return false end
+	local p = RaycastParams.new() p.FilterDescendantsInstances = {char, view}
+	return workspace:Raycast(root.Position, Vector3.new(0, 2.6 + (stance == "Prone" and 1.5 or stance == "Crouch" and 0.8 or 0), 0), p) == nil
+end
+local function setStance(new)
+	if not human or new == stance then return end
+	if new == "Stand" and not canStand() then return end
+	stance = new
+	if new ~= "Stand" then running = false end
+	tell("stance", new)
+end
+local function begin(what) busy, busyAt, marks = what, os.clock(), {} end
+local function reload()
+	if busy or ammo >= S.Magazine or not char then return end
+	setAim(false)
+	running = false
+	begin("reload")
+	tell("reload")
+end
+local function look(x, y) cam.CFrame = CFrame.new(cam.CFrame.Position) * CFrame.Angles(0, rad(x), 0) * cam.CFrame.Rotation * CFrame.Angles(rad(y), 0, 0) end
+local function gunTurn() -- where the sights point, seen from the eye
+	local t = os.clock()
+	local calm = (stance == "Crouch" and S.CrouchSway or stance == "Prone" and S.ProneSway or 1) * (1 + walkK * 2.2)
+	return CFrame.Angles(rad(S.Sway * calm * (sin(t * 1.15) * 0.8 + sin(t * 2.7) * 0.25)), rad(S.Sway * calm * (sin(t * 0.8 + 1) + sin(t * 2.1) * 0.2)), 0)
+end
+local function fire()
+	if not (char and human and human.Health > 0) or busy then return end
+	if ammo < 1 then play("empty") reload() return end
+	running = false
+	ammo -= 1
+	count()
+	local spread = rad(S.HipSpread + (S.AimSpread - S.HipSpread) * smooth(aimK)) * math.sqrt(math.random())
+	local turn = math.random() * math.pi * 2
+	local aim = cam.CFrame * CFrame.identity:Lerp(gunTurn(), smooth(aimK)) * CFrame.Angles(sin(turn) * spread, cos(turn) * spread, 0)
+	local from, way = cam.CFrame.Position, aim.LookVector
+	War.Shoot:FireServer(from, way)
+	local p = RaycastParams.new() p.FilterDescendantsInstances = {char, view}
+	local hit = workspace:Raycast(from, way * S.Range, p)
+	if hit then task.delay((hit.Position - from).Magnitude / 2400, impact, hit) end
+	play("shot")
+	flash.Transparency, light.Enabled = 0.1, true
+	flash.Size = Vector3.new(0.3, 0.3, 0.45) * (0.8 + math.random() * 0.5)
+	smoke:Emit(7)
+	task.delay(0.05, function() flash.Transparency, light.Enabled = 1, false end)
+	local k = aimK > 0.5 and S.AimKick or S.Kick
+	kickV += k * 16
+	backV += 5.5
+	shake = 1
+	look((math.random() - 0.5) * k * 0.5, k * 0.45)
+	begin("bolt")
+end
+
+-- buttons. onTap also lets Claude's playtest press them, only in Studio
+local function onPress(b, down, up)
+	b.InputBegan:Connect(function(i)
+		if i.UserInputType ~= Enum.UserInputType.Touch and i.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+		down(i)
+		local done
+		done = i:GetPropertyChangedSignal("UserInputState"):Connect(function() if i.UserInputState == Enum.UserInputState.End then done:Disconnect() if up then up() end end end)
+	end)
+	if Run:IsStudio() then b:GetAttributeChangedSignal("ClaudeTap"):Connect(function() b:SetAttribute("ClaudeTapGot", b:GetAttribute("ClaudeTap")) down() end) end
+end
+local function button(text, size, x, y, left)
+	local b = make("TextButton", {Name = text, Text = text, Size = UDim2.fromOffset(size, size), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(left and 0 or 1, left and x or -x, 1, -y), BackgroundColor3 = Color3.fromRGB(24, 24, 24), BackgroundTransparency = 0.5, AutoButtonColor = false, Font = Enum.Font.Oswald, TextSize = math.floor(size * 0.24), TextColor3 = Color3.fromRGB(232, 228, 214), Visible = UIS.TouchEnabled})
+	make("UICorner", {CornerRadius = UDim.new(1, 0)}, b)
+	make("UIStroke", {Color = Color3.fromRGB(232, 228, 214), Transparency = 0.45, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, b)
+	return b
+end
+local dragging, dragAt
+local function fireDown(i) fire() if i then dragging, dragAt = i, i.Position end end
+onPress(button("FIRE", 96, 250, 130), fireDown)
+onPress(button("SHOOT", 70, 90, 300, true), fireDown)
+local aimButton = button("AIM", 80, 110, 265)
+onPress(aimButton, function() setAim(not aiming) end)
+onPress(button("RELOAD", 66, 222, 250), reload)
+local crouchButton = button("CROUCH", 66, 355, 75)
+onPress(crouchButton, function() setStance(stance == "Crouch" and "Stand" or "Crouch") end)
+local proneButton = button("PRONE", 66, 365, 155)
+onPress(proneButton, function() setStance(stance == "Prone" and "Crouch" or "Prone") end)
+local runButton = button("RUN", 70, 180, 300, true)
+onPress(runButton, function() if stance ~= "Stand" then setStance("Stand") end if stance == "Stand" then running = not running if running then setAim(false) end end end)
+UIS.InputChanged:Connect(function(i) -- you can turn while you hold the fire button
+	if i == dragging then
+		if i.UserInputState == Enum.UserInputState.Change then
+			local d = i.Position - dragAt dragAt = i.Position
+			look(-d.X * 0.28, -d.Y * 0.28)
+		end
+	end
+end)
+UIS.InputEnded:Connect(function(i, _)
+	if i == dragging then dragging = nil end
+	if i.UserInputType == Enum.UserInputType.MouseButton2 then setAim(false) end
+	if i.KeyCode == Enum.KeyCode.LeftShift then running = false end
+end)
+UIS.InputBegan:Connect(function(i, used)
+	if used then return end
+	local k = i.KeyCode
+	if i.UserInputType == Enum.UserInputType.MouseButton1 then fire()
+	elseif i.UserInputType == Enum.UserInputType.MouseButton2 then setAim(true)
+	elseif k == Enum.KeyCode.F then fire()
+	elseif k == Enum.KeyCode.Q then setAim(not aiming)
+	elseif k == Enum.KeyCode.R then reload()
+	elseif k == Enum.KeyCode.C then setStance(stance == "Crouch" and "Stand" or "Crouch")
+	elseif k == Enum.KeyCode.Z then setStance(stance == "Prone" and "Crouch" or "Prone")
+	elseif k == Enum.KeyCode.LeftShift then setStance("Stand") if stance == "Stand" then running = true setAim(false) end end
+end)
+UIS.JumpRequest:Connect(function() if stance ~= "Stand" then setStance("Stand") end end)
+
+War.Hit.OnClientEvent:Connect(function(kind, down, distance)
+	local color = (kind == "head" or down) and Color3.fromRGB(214, 62, 44) or Color3.fromRGB(240, 236, 224)
+	for _, f in mark:GetChildren() do f.BackgroundColor3 = color end
+	mark.Visible = true
+	far.Text = (kind == "head" and "HEADSHOT  " or down and "DOWN  " or "") .. distance .. " studs"
+	play("hit")
+	local id = os.clock()
+	mark:SetAttribute("id", id)
+	task.delay(0.22, function() if mark:GetAttribute("id") == id then mark.Visible = false end end)
+	task.delay(1.4, function() if mark:GetAttribute("id") == id then far.Text = "" end end)
+end)
+War.Shown.OnClientEvent:Connect(function(who, from, to)
+	play("shot", from)
+	local p = RaycastParams.new() p.FilterDescendantsInstances = {who, view}
+	local hit = workspace:Raycast(from, (to - from) * 1.02, p)
+	if hit then impact(hit) end
+end)
+
+local function setup(c)
+	human, root = c:WaitForChild("Humanoid"), c:WaitForChild("HumanoidRootPart")
+	char, stance, aiming, running, ammo, busy = c, "Stand", false, false, S.Magazine, nil
+	human.UseJumpPower = true
+	count()
+	view.Parent = cam
+	human.StateChanged:Connect(function(_, new) if new == Enum.HumanoidStateType.Landed then dipV -= 6 play("step") end end)
+	human.Died:Connect(function() view.Parent = nil char = nil setAim(false) end)
+end
+player.CharacterAdded:Connect(setup)
+if player.Character then task.spawn(setup, player.Character) end
+
+local LOW = {Stand = 0, Crouch = 1.15, Prone = 2}
+local lastPitch, pitchAt = 0, 0
+Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	if not (char and root and root.Parent) then return end
+	dt = math.min(dt, 1 / 20)
+	local now = os.clock()
+	-- moving
+	local going = human.MoveDirection.Magnitude > 0.1
+	if running and (not going or aiming) then if not UIS:IsKeyDown(Enum.KeyCode.LeftShift) then running = false end end
+	local p = RaycastParams.new() p.FilterDescendantsInstances = {char, view}
+	local floor = workspace:Raycast(root.Position, Vector3.new(0, -4.5, 0), p)
+	mud = floor and floor.Instance:GetAttribute("Mud") == true
+	local speed = stance == "Crouch" and S.Crouch or stance == "Prone" and S.Prone or aiming and S.Aim or (running and going) and S.Run or S.Walk
+	human.WalkSpeed = speed * (mud and S.Mud or 1)
+	human.JumpPower = stance == "Stand" and S.Jump * (mud and 0.7 or 1) or 0
+	crouchK += (LOW[stance] - crouchK) * (1 - exp(-dt * 9))
+	human.HipHeight = -crouchK
+	human.CameraOffset = Vector3.new(0, stance == "Prone" and 0.1 or 0, -0.35)
+	local v = root.AssemblyLinearVelocity
+	local real = Vector3.new(v.X, 0, v.Z).Magnitude
+	local ground = human.FloorMaterial ~= Enum.Material.Air
+	walkK += ((ground and math.clamp(real / S.Walk, 0, 1.5) or 0) - walkK) * (1 - exp(-dt * 9))
+	local before = math.floor(stepT / math.pi)
+	stepT += real * dt * (mud and 0.72 or 0.55) * (ground and 1 or 0)
+	if math.floor(stepT / math.pi) ~= before and real > 2 then play("step", nil, math.clamp(real / S.Run, 0.3, 1) * (mud and 1.5 or 1)) if mud then dipV -= 1.6 end end
+	-- springs
+	local look2 = cam.CFrame.LookVector
+	if lastLook then
+		local d = cam.CFrame:VectorToObjectSpace(lastLook)
+		swayX += (math.clamp(d.X * 1.6, -0.14, 0.14) - swayX) * (1 - exp(-dt * 12))
+		swayY += (math.clamp(d.Y * 1.6, -0.12, 0.12) - swayY) * (1 - exp(-dt * 12))
+	end
+	kickV += (-kick * 190 - kickV * 19) * dt kick += kickV * dt
+	backV += (-back * 230 - backV * 22) * dt back += backV * dt
+	dipV += (-dip * 120 - dipV * 15) * dt dip += dipV * dt
+	shake *= exp(-dt * 11)
+	aimK = math.clamp(aimK + (aiming and dt or -dt) / S.AimTime, 0, 1)
+	local a = smooth(aimK)
+	cam.FieldOfView = S.FieldOfView + (S.AimFieldOfView - S.FieldOfView) * a + (running and going and 4 or 0) * (1 - a)
+	dot.Visible = a < 0.3
+	-- the bolt and reloading. hand: how much the right hand is on the bolt
+	local open, slide, hand, low, roll, showClip, clipDown = 0, 0, 0, 0, 0, false, 0
+	local function once(name, at, u) if u >= at and not marks[name] then marks[name] = true play(name) end end
+	if busy == "bolt" then
+		local u = (now - busyAt - 0.18) / (S.BoltTime - 0.18)
+		open, slide, hand = bell(u, 0.08, 0.26, 0.74, 0.9), bell(u, 0.24, 0.44, 0.52, 0.76), bell(u, -0.1, 0.1, 0.9, 1.05)
+		low, roll = bell(u, 0, 0.25, 0.75, 1) * 0.07, bell(u, 0, 0.25, 0.75, 1) * 9
+		once("bolt", 0.14, u) once("boltClose", 0.7, u)
+		if u >= 1 then busy = nil if ammo < 1 then reload() end end
+	elseif busy == "reload" then
+		local u = (now - busyAt) / S.ReloadTime
+		open, slide = bell(u, 0.1, 0.17, 0.86, 0.93), bell(u, 0.16, 0.25, 0.78, 0.87)
+		hand = bell(u, 0.02, 0.09, 0.24, 0.32) + bell(u, 0.7, 0.77, 0.94, 1)
+		low, roll = bell(u, 0, 0.1, 0.9, 1) * 0.16, bell(u, 0, 0.1, 0.9, 1) * 20
+		showClip, clipDown = u > 0.34 and u < 0.68, smooth((u - 0.52) / 0.12)
+		once("bolt", 0.14, u) once("clip", 0.56, u) once("boltClose", 0.82, u)
+		if u >= 0.66 and ammo < S.Magazine then ammo = S.Magazine count() end
+		if u >= 1 then busy = nil end
+	end
+	-- where the rifle is
+	local bob = walkK * (1 - a * 0.85)
+	local runK = (running and going) and 1 or 0
+	tilt += (runK - tilt) * (1 - exp(-dt * 9))
+	local hip = CFrame.new(0.42, -0.36, -1.0) * CFrame.Angles(rad(1), rad(4), rad(-3))
+	local sights = CFrame.new(0, 0, -0.92)
+	local eye = cam.CFrame * CFrame.Angles(rad((math.random() - 0.5) * shake * 0.9), rad((math.random() - 0.5) * shake * 0.9), 0)
+	if shake > 0.05 then cam.CFrame = eye end
+	local pose = eye * CFrame.identity:Lerp(gunTurn(), a) * hip:Lerp(sights, a)
+		* CFrame.new(sin(stepT) * 0.05 * bob + swayX * (1 - a * 0.8), -math.abs(cos(stepT)) * 0.05 * bob + sin(now * 1.6) * 0.008 * (1 - a) + dip * 0.12 + swayY * (1 - a * 0.8) - low, back * 0.9)
+		* CFrame.Angles(rad(kick * 0.9 - low * 60) - rad(14) * tilt, rad(38) * tilt + swayX * 0.4 * (1 - a), rad(roll) + sin(stepT) * 0.03 * bob + rad(14) * tilt)
+		* CFrame.new(0, -0.1 * tilt, 0.1 * tilt)
+	local boltMove = CFrame.new(0, -0.11, slide * 0.34) * CFrame.Angles(0, 0, rad(62) * open) * CFrame.new(0, 0.11, 0)
+	for _, g in gunParts do g[1].CFrame = pose * (g[3] and boltMove or CFrame.identity) * g[2] end
+	clip.Transparency = showClip and 0 or 1
+	clip.CFrame = pose * CFrame.new(0, 0.12 - clipDown * 0.3, -0.12)
+	flash.CFrame = pose * CFrame.new(0, -0.13, -3.05)
+	-- the arms
+	local grip = pose * Vector3.new(0.03, -0.37, 0.42)
+	local knob = pose * boltMove * Vector3.new(0.27, -0.2, 0.3)
+	local right = grip:Lerp(knob, math.clamp(hand, 0, 1))
+	if busy == "reload" then
+		local u = (now - busyAt) / S.ReloadTime
+		right = right:Lerp(pose * Vector3.new(0.35, -1.1, 0.5), bell(u, 0.24, 0.32, 0.34, 0.44)):Lerp(pose * Vector3.new(0.04, 0.24 - clipDown * 0.16, -0.05), bell(u, 0.36, 0.46, 0.66, 0.74))
+	end
+	setArm(arms.Right, cam.CFrame * Vector3.new(0.78, -1.15, 0.55), right)
+	setArm(arms.Left, cam.CFrame * Vector3.new(-0.75, -1.2, -0.25), pose * Vector3.new(-0.02, -0.4, -1.05))
+	lastLook = look2
+	aimButton.BackgroundTransparency = aiming and 0.15 or 0.5
+	runButton.BackgroundTransparency = running and 0.15 or 0.5
+	crouchButton.BackgroundTransparency = stance == "Crouch" and 0.15 or 0.5
+	proneButton.BackgroundTransparency = stance == "Prone" and 0.15 or 0.5
+	local pitch = math.asin(math.clamp(look2.Y, -1, 1))
+	if now - pitchAt > 0.15 and math.abs(pitch - lastPitch) > 0.03 then pitchAt, lastPitch = now, pitch tell("pitch", pitch) end
+end)
+-- you can see your own coat and legs when you look down
+Run:BindToRenderStep("WarBody", Enum.RenderPriority.Last.Value, function()
+	if not char then return end
+	local show = stance ~= "Prone"
+	for _, d in char:GetDescendants() do
+		if d:IsA("BasePart") then
+			local below = d.Name == "Torso" or d.Name == "Left Leg" or d.Name == "Right Leg" or d:GetAttribute("Below")
+			d.LocalTransparencyModifier = below and show and 0 or 1
+		end
+	end
+end)

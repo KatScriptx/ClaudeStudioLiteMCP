@@ -1,0 +1,61 @@
+-- A simple WW1 bolt-action rifle from parts. The sights are on the line y = 0, x = 0, and the barrel points to -Z
+local WOOD, WOOD2, STEEL, DARK = Color3.fromRGB(92, 58, 36), Color3.fromRGB(74, 46, 29), Color3.fromRGB(70, 74, 80), Color3.fromRGB(38, 40, 44)
+local W, M = Enum.Material.Wood, Enum.Material.Metal
+-- name, size, position, turn in degrees, color, material, shape. Names with Bolt move with the bolt
+local PARTS = {
+	{"Barrel", Vector3.new(1.75, 0.1, 0.1), Vector3.new(0, -0.13, -1.95), Vector3.new(0, 90, 0), DARK, M, "Cylinder"},
+	{"Muzzle", Vector3.new(0.12, 0.13, 0.13), Vector3.new(0, -0.13, -2.8), Vector3.new(0, 90, 0), STEEL, M, "Cylinder"},
+	{"Forestock", Vector3.new(0.17, 0.16, 1.95), Vector3.new(0, -0.23, -1.3), Vector3.zero, WOOD, W},
+	{"Handguard", Vector3.new(0.14, 0.1, 1.25), Vector3.new(0, -0.11, -1.2), Vector3.zero, WOOD2, W},
+	{"Band1", Vector3.new(0.2, 0.25, 0.07), Vector3.new(0, -0.19, -1.45), Vector3.zero, STEEL, M},
+	{"Band2", Vector3.new(0.19, 0.22, 0.09), Vector3.new(0, -0.2, -2.24), Vector3.zero, STEEL, M},
+	{"Receiver", Vector3.new(0.16, 0.14, 0.8), Vector3.new(0, -0.15, -0.15), Vector3.zero, STEEL, M},
+	{"Bed", Vector3.new(0.18, 0.16, 0.85), Vector3.new(0, -0.27, -0.12), Vector3.zero, WOOD, W},
+	{"Magazine", Vector3.new(0.12, 0.16, 0.4), Vector3.new(0, -0.41, -0.22), Vector3.zero, DARK, M},
+	{"Guard", Vector3.new(0.05, 0.03, 0.3), Vector3.new(0, -0.47, 0.13), Vector3.zero, DARK, M},
+	{"Trigger", Vector3.new(0.03, 0.12, 0.03), Vector3.new(0, -0.4, 0.12), Vector3.new(-15, 0, 0), DARK, M},
+	{"Wrist", Vector3.new(0.14, 0.18, 0.55), Vector3.new(0, -0.3, 0.5), Vector3.new(-14, 0, 0), WOOD, W},
+	{"Butt", Vector3.new(0.16, 0.34, 0.85), Vector3.new(0, -0.45, 1.08), Vector3.new(-7, 0, 0), WOOD, W},
+	{"Plate", Vector3.new(0.17, 0.37, 0.05), Vector3.new(0, -0.5, 1.51), Vector3.new(-7, 0, 0), STEEL, M},
+	{"RearBase", Vector3.new(0.13, 0.05, 0.24), Vector3.new(0, -0.065, -0.68), Vector3.zero, DARK, M},
+	{"RearL", Vector3.new(0.035, 0.05, 0.035), Vector3.new(-0.038, -0.02, -0.6), Vector3.zero, DARK, M},
+	{"RearR", Vector3.new(0.035, 0.05, 0.035), Vector3.new(0.038, -0.02, -0.6), Vector3.zero, DARK, M},
+	{"FrontBase", Vector3.new(0.07, 0.05, 0.12), Vector3.new(0, -0.07, -2.68), Vector3.zero, DARK, M},
+	{"FrontPost", Vector3.new(0.022, 0.06, 0.03), Vector3.new(0, -0.025, -2.68), Vector3.zero, Color3.fromRGB(190, 190, 185), M},
+	{"BoltBody", Vector3.new(0.5, 0.09, 0.09), Vector3.new(0, -0.11, 0.2), Vector3.new(0, 90, 0), Color3.fromRGB(150, 154, 160), M, "Cylinder"},
+	{"BoltArm", Vector3.new(0.2, 0.045, 0.045), Vector3.new(0.13, -0.15, 0.24), Vector3.new(0, 0, -22), Color3.fromRGB(150, 154, 160), M},
+	{"BoltKnob", Vector3.new(0.1, 0.1, 0.1), Vector3.new(0.235, -0.19, 0.24), Vector3.zero, Color3.fromRGB(160, 164, 170), M, "Ball"},
+	{"Clip", Vector3.new(0.09, 0.2, 0.34), Vector3.new(0, -0.02, -0.22), Vector3.zero, Color3.fromRGB(176, 136, 60), M},
+}
+local Rifle = {}
+-- Gives back the model and where each part goes: {part, CFrame from the sight line, moves with the bolt}
+function Rifle.make()
+	local model = Instance.new("Model") model.Name = "Rifle"
+	local list = {}
+	for _, d in PARTS do
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.Color, p.Material = d[1], d[2], d[5], d[6]
+		if d[7] then p.Shape = Enum.PartType[d[7]] end
+		p.CanCollide, p.CanTouch, p.CanQuery, p.Massless, p.CastShadow = false, false, false, true, false
+		p.TopSurface, p.BottomSurface = "Smooth", "Smooth"
+		p.Parent = model
+		table.insert(list, {p, CFrame.new(d[3]) * CFrame.fromEulerAnglesYXZ(math.rad(d[4].X), math.rad(d[4].Y), math.rad(d[4].Z)), d[1]:sub(1, 4) == "Bolt"})
+	end
+	return model, list
+end
+-- A rifle for a soldier's right hand, welded to the arm. Others see this one
+function Rifle.give(character)
+	local arm = character:FindFirstChild("Right Arm")
+	if not arm or character:FindFirstChild("Rifle") then return end
+	local model, list = Rifle.make()
+	for _, v in list do
+		if v[1].Name == "Clip" then v[1]:Destroy() continue end
+		v[1].CastShadow = true
+		local w = Instance.new("Weld")
+		-- the arm points down, the rifle points the same way as the arm
+		w.Part0, w.Part1, w.C0 = arm, v[1], CFrame.new(-0.35, -0.75, -0.42) * CFrame.Angles(math.rad(-90), 0, 0) * v[2]
+		w.Parent = v[1]
+	end
+	model.Parent = character
+end
+return Rifle
