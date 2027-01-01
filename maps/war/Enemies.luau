@@ -267,7 +267,11 @@ local function charge(e, quick)
 	stance(e, "Stand")
 	e.face = e.spot
 	War.Noise:FireAllClients("yell", e.model)
-	if pause(e, quick and 0.15 or 0.55) then return end
+	-- he already comes at you while he yells
+	e.model:SetAttribute("Charging", true)
+	local first = (e.spot - e.root.Position) * FLAT
+	if first.Magnitude > 6 then e.want, e.pace = first.Unit, 6 end
+	if pause(e, quick and 0.15 or 0.4) then return end
 	e.face = nil
 	local function run(goal, free)
 		local way = (goal - e.root.Position) * FLAT
@@ -293,7 +297,9 @@ local function charge(e, quick)
 				c:FindFirstChildOfClass("Humanoid"):TakeDamage(E.Stab)
 				War.Hurt:FireClient(e.target, e.root.Position)
 			end
-			pause(e, 0.9)
+			pause(e, 0.35)
+			e.model:SetAttribute("Charging", false)
+			pause(e, 0.4)
 			last = os.clock() -- one stab, then he backs off to cover
 			break
 		end

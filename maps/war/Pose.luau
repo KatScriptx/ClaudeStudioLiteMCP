@@ -189,10 +189,10 @@ function Pose.solve(s)
 	-- the body. It is lowest when a running foot takes the weight, and highest when a walking leg is straight
 	local beat = cos((s.phase - s.duty / 2) * TAU * 2)
 	local bob = (beat * mix(0.05, -0.17, run) - mix(0.05, 0.16, run)) * walk
-	local hips = rad(34) * aim * (1 - charge) + rad(48) * charge - rad(30) * push
+	local hips = rad(34) * aim * (1 - charge) + rad(40) * charge - rad(34) * push
 	local yaw = hips + s.twist + rad(mix(5, 10, run)) * swing * walk * (1 - aim) + drift(t * 0.35, s.seed + 3) * rad(7) * stand
 	yaw *= up
-	local lean = (rad(5) * walk + rad(12) * run) * (1 - aim * 0.7) + rad(18) * charge + rad(20) * push + rad(20) * crouch * (1 - aim * 0.5) + rad(6) * aim + breath * rad(1.3) * still
+	local lean = (rad(5) * walk + rad(12) * run) * (1 - aim * 0.7) + rad(27) * charge + rad(14) * push + rad(20) * crouch * (1 - aim * 0.5) + rad(6) * aim + breath * rad(1.3) * still
 	lean = (lean + s.leanF - rad(20) * s.flinch - rad(5) * s.kick + beat * rad(2.5) * run * walk) * up
 	local roll = (s.leanR - rad(mix(2, 3.5, run)) * swing * walk + s.flinch * rad(12) * s.side + drift(t * 0.3, s.seed) * rad(2.2) * stand) * up
 	local shiftX = (drift(t * 0.3, s.seed) * 0.12 * stand - 0.07 * sin(m) * walk * (1 - run)) * up
@@ -204,7 +204,7 @@ function Pose.solve(s)
 	local look = (s.pitch + drift(t * 0.8, s.seed + 9) * rad(0.5) * aim) * up
 	local free = (1 - aim) * (1 - charge)
 	local nod = drift(t * 0.45, s.seed + 5) * rad(5) * still * free - rad(3) * walk * free
-	local H = A(look + nod - rad(8) * charge - rad(8) * aim, -s.glance * free - s.twist * (1 - free), 0) * A(0, 0, -rad(12) * aim + roll * 0.3)
+	local H = A(look + nod - rad(4) * charge - rad(8) * aim, -s.glance * free - s.twist * (1 - free), 0) * A(0, 0, -rad(12) * aim + roll * 0.3)
 	local N = dead > 0 and A(rad(-12), rad(38), rad(14)) or back * (prone > 0.5 and CFrame.identity or H)
 	N += V(0.05 * aim, -0.05 * aim - 0.1 * crouch, -0.1 * charge - 0.1 * crouch)
 
@@ -217,10 +217,10 @@ function Pose.solve(s)
 	local wobble = A(drift(t * 1.1, s.seed + 11) * rad(0.7), drift(t * 0.9, s.seed + 13) * rad(0.9), 0)
 	local ahead = back * gaze * wobble * V(0, sin(look + s.kick * 0.16), -cos(look))
 	local aiming = hold(V(0.05, 1.0 - 0.05 * s.kick, -0.86 + 0.28 * s.kick), ahead, back * V(0, 1, 0))
-	local low = back * gaze * V(0, mix(0.1, 0.02, push), -1)
-	local charging = hold(V(0.6, -0.5 + s.gunY * 1.2, -0.8) + low * (1.05 * push), low, back * V(0, 1, 0))
+	local low = back * gaze * V(0, mix(0.16, 0.06, push), -1)
+	local charging = hold(V(0.98, -0.62 + s.gunY * 1.4, -0.3) + low * (1.05 * push), low, back * V(0, 1, 0))
 	local G = ready:Lerp(running, max(run, walk * 0.35)):Lerp(hide, clamp(crouch, 0, 1)):Lerp(aiming, clamp(max(aim, prone), 0, 1.05)):Lerp(charging, charge)
-	local fore = mix(mix(mix(1.3, 1.25, run), 1.15, crouch), 1.3, clamp(max(aim, charge), 0, 1))
+	local fore = mix(mix(mix(1.3, 1.25, run), 1.15, crouch), mix(1.3, 1.65, charge), clamp(max(aim, charge), 0, 1))
 	-- working the bolt and loading: the rifle tips over and the right hand goes there
 	local busy = max(s.bolt, s.load)
 	G = G * CFrame.new(0, -0.1 * busy, 0) * A(rad(-9) * s.bolt + rad(12) * s.load, 0, rad(-16) * busy)

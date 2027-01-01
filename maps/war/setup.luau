@@ -58,30 +58,14 @@ local function soldier(name, coat, coat2, angry)
 		return p
 	end
 	local turn = CFrame.Angles(0, 0, math.rad(90))
+	-- a real Roblox face: clenched teeth and dirt for the enemy, a calm one for the others
+	new("Decal", {Name = "face", Face = Enum.NormalId.Front, Texture = angry and "http://www.roblox.com/asset/?id=9065614974" or "http://www.roblox.com/asset/?id=5184141048"}, head)
 	if angry then
-		-- deep eyes under slanted brows, a scowl, dirt. The open mouth shows when he charges
-		local D, W, INK = Color3.fromRGB(88, 54, 40), Color3.fromRGB(236, 230, 214), Color3.fromRGB(20, 14, 12)
-		local function f(n, w, h, x, y, z, turnBy, color, hide) local p = gear(n, head, Vector3.new(w, h, 0.05), CFrame.new(x, y, -0.6 - z) * CFrame.Angles(0, 0, math.rad(turnBy)), color, SM, "Head") if hide then p.Transparency = 1 end if color == W then p.Material, p.Color = Enum.Material.Neon, Color3.fromRGB(150, 146, 132) end return p end
-		for _, k in {-1, 1} do
-			f("Face", 0.33, 0.25, 0.235 * k, 0.08, 0, 0, D)
-			f("Face", 0.25, 0.12, 0.235 * k, 0.055, 0.012, 9 * k, W)
-			f("Face", 0.08, 0.12, 0.2 * k, 0.055, 0.02, 0, INK)
-			f("Face", 0.4, 0.11, 0.235 * k, 0.165, 0.03, 24 * k, INK)
-			f("Face", 0.06, 0.2, 0.06 * k, 0.15, 0.01, -14 * k, D)
-			f("Face", 0.05, 0.24, 0.36 * k, -0.2, 0, 24 * k, D)
-			f("MouthShut", 0.21, 0.055, 0.09 * k, -0.3, 0.01, -22 * k, INK)
-		end
-		f("Face", 0.3, 0.07, -0.3, -0.12, 0, -12, D)
 		-- a faint light on his face while he charges, so you see it in the dark
-		local glow = gear("FaceLight", head, Vector3.new(0.1, 0.1, 0.1), CFrame.new(0, -0.5, -1.7), D, SM, "Head")
+		local glow = gear("FaceLight", head, Vector3.new(0.1, 0.1, 0.1), CFrame.new(0, -0.4, -2), SKIN, SM, "Head")
 		glow.Transparency = 1 glow.CanQuery = false
-		new("PointLight", {Color = Color3.fromRGB(255, 214, 180), Range = 4.5, Brightness = 1.1, Shadows = false, Enabled = false}, glow)
-		f("MouthOpen", 0.42, 0.34, 0, -0.29, 0.01, 0, INK, true)
-		f("MouthOpen", 0.36, 0.07, 0, -0.165, 0.02, 0, W, true)
-		f("MouthOpen", 0.3, 0.06, 0, -0.42, 0.02, 0, W, true)
-	else for _, f in {{-0.2, 0.1, 0.1, 0.2}, {0.2, 0.1, 0.1, 0.2}, {0, -0.24, 0.3, 0.05}} do
-		gear("Face", head, Vector3.new(f[3], f[4], 0.04), CFrame.new(f[1], f[2], -0.61), Color3.fromRGB(34, 28, 24), SM, "Head")
-	end end
+		new("PointLight", {Color = Color3.fromRGB(255, 220, 190), Range = 5, Brightness = 0.8, Shadows = false, Enabled = false}, glow)
+	end
 	gear("HelmetBrim", head, Vector3.new(0.12, 1.95, 1.95), CFrame.new(0, 0.36, 0) * turn, STEEL, Enum.Material.Metal, "Head", "Cylinder")
 	new("SpecialMesh", {MeshType = Enum.MeshType.Sphere}, gear("HelmetDome", head, Vector3.new(1.46, 0.95, 1.46), CFrame.new(0, 0.42, 0), STEEL, Enum.Material.Metal, "Head"))
 	gear("Collar", torso, Vector3.new(1.3, 0.22, 1.12), CFrame.new(0, 0.95, 0), coat2, F, "Body")

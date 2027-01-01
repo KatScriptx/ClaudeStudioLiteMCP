@@ -11,7 +11,7 @@ local function add(c)
 	local root, torso, rifle, human = c:FindFirstChild("HumanoidRootPart"), c:FindFirstChild("Torso"), c:FindFirstChild("Rifle"), c:FindFirstChildOfClass("Humanoid")
 	local j = root and torso and rifle and {R = root:FindFirstChild("RootJoint"), N = torso:FindFirstChild("Neck"), RS = torso:FindFirstChild("Right Shoulder"), LS = torso:FindFirstChild("Left Shoulder"), RH = torso:FindFirstChild("Right Hip"), LH = torso:FindFirstChild("Left Hip"), G = rifle:FindFirstChild("RifleJoint", true)}
 	if not (j and human and j.R and j.N and j.RS and j.LS and j.RH and j.LH and j.G) then return end
-	local e = {j = j, root = root, s = Pose.new(math.random() * 9), before = human.Health, shut = {}, open = {}, steps = 0}
+	local e = {j = j, root = root, s = Pose.new(math.random() * 9), before = human.Health, steps = 0}
 	if c ~= me.Character then -- you can hear others coming
 		local d = S.Sounds.step
 		e.sound = Instance.new("Sound")
@@ -20,7 +20,6 @@ local function add(c)
 	end
 	local glow = c:FindFirstChild("FaceLight")
 	e.glow = glow and glow:FindFirstChildOfClass("PointLight")
-	for _, d in c:GetChildren() do if d.Name == "MouthShut" then table.insert(e.shut, d) elseif d.Name == "MouthOpen" then table.insert(e.open, d) end end
 	human.HealthChanged:Connect(function(h) if h < e.before - 5 then e.hit, e.s.side = os.clock(), math.random() < 0.5 and -1 or 1 end e.before = h end)
 	list[c] = e
 end
@@ -56,8 +55,6 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 		if shout ~= e.shout then
 			e.shout = shout
 			if e.glow then e.glow.Enabled = shout end
-			for _, p in e.shut do p.Transparency = shout and 1 or 0 end
-			for _, p in e.open do p.Transparency = shout and 0 or 1 end
 		end
 	end
 end)
