@@ -15,9 +15,9 @@ local cam = workspace.CurrentCamera
 local function look(a, b) cam.CameraType = Enum.CameraType.Scriptable cam.CFrame = CFrame.lookAt(a, b) end
 logs = {}
 panel.Enabled = true
-task.wait(1) _G.AdminTest("pets") task.wait(1) _G.AdminTest("pick") task.wait(6)
+task.wait(1) _G.AdminTest("pets") task.wait(1) _G.AdminTest("pick") c("event", nil, "storm", 5) task.wait(12)
 panel.Enabled = false
 player.Character.HumanoidRootPart.CFrame = CFrame.new(0, 25, 70)
 look(Vector3.new(0, 34, 56), Vector3.new(0, 32, 120))
-for _, k in ipairs({"star", "storm", "snow", "candy", "blood"}) do c("event", nil, k, 1) log(k) task.wait(10) end
-c("stop") log("END")
+for _, k in ipairs({}) do c("event", nil, k, 1) log(k) task.wait(10) end
+log("END")
