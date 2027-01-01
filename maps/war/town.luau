@@ -11,7 +11,7 @@ local v = function(t) return Vector3.new(t[1], t[2], t[3]) end
 local function new(class, props, parent) local o = Instance.new(class) for k, x in props do o[k] = x end o.Parent = parent return o end
 -- material, colour (the Roblox materials are darker than Blender's colours, so these are corrected), and more
 local LOOK = {
-	brick = {M.Brick, {120, 72, 58}}, brickD = {M.Brick, {96, 62, 52}}, stone = {M.Limestone, {122, 120, 114}}, stoneD = {M.Cobblestone, {100, 98, 93}}, plaster = {M.Concrete, {148, 142, 126}},
+	brick = {M.Brick, {120, 72, 58}}, brickD = {M.Brick, {96, 62, 52}}, stone = {M.Limestone, {106, 109, 112}}, stoneD = {M.Cobblestone, {100, 98, 93}}, plaster = {M.Concrete, {140, 138, 128}},
 	roof = {M.ClayRoofTiles, {112, 64, 52}}, slate = {M.RoofShingles, {82, 88, 98}}, wood = {M.WoodPlanks, {108, 90, 72}}, woodD = {M.Wood, {70, 57, 47}}, woodL = {M.WoodPlanks, {132, 110, 84}}, green = {M.Wood, {62, 82, 70}},
 	pane = {M.Glass, {70, 88, 100}, 0.35}, iron = {M.Metal, {70, 72, 76}}, hay = {M.Fabric, {142, 120, 80}}, cloth = {M.Fabric, {110, 58, 50}}, clothL = {M.Fabric, {150, 144, 128}}, bag = {M.Fabric, {108, 114, 98}}, bagD = {M.Fabric, {92, 98, 84}},
 	glow = {M.Neon, {255, 190, 110}}, earth = {M.Ground, {84, 69, 54}}, gold = {M.Metal, {140, 114, 64}},
