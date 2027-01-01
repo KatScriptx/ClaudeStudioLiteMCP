@@ -1,0 +1,1 @@
+cd /home/claude/war/lab && { echo 'local __R = require("./roblox") local Vector3, CFrame = __R.V, __R.C'; cat ../Pose.luau; } > PoseLab.luau && /tmp/luau/luau sim.luau > /tmp/lab.txt 2>&1; grep -v "^F\|^S" /tmp/lab.txt | head -5; python3 draw.py
