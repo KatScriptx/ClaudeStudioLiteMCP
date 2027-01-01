@@ -459,6 +459,13 @@ local function setup(c)
 	human.Died:Connect(function() view.Parent = nil char = nil setAim(false) game:GetService("TweenService"):Create(black, TweenInfo.new(1.1), {BackgroundTransparency = 0, TextTransparency = 0}):Play() end)
 end
 player.CharacterAdded:Connect(setup)
+player.CharacterAdded:Connect(function(c) -- you came back at another town: look at it
+	c:GetAttributeChangedSignal("Face"):Connect(function()
+		task.wait(0.1)
+		local cam, to = workspace.CurrentCamera, c:GetAttribute("Face")
+		if to then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, cam.CFrame.Position + to) end
+	end)
+end)
 if player.Character then task.spawn(setup, player.Character) end
 
 local LOW = {Stand = 0, Crouch = 1.15, Prone = 2}

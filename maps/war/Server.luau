@@ -21,23 +21,29 @@ local function entrance(at)
 		if s and (Vector3.new(B.at[1], at.Y, B.at[2]) - at).Magnitude < 420 then return s.CFrame end
 	end
 end
-local function watch(player, c)
-	local human = c:WaitForChild("Humanoid")
-	human.Died:Connect(function() local r = c:FindFirstChild("HumanoidRootPart") back[player] = r and entrance(r.Position) end)
-	return human
-end
+-- remembers where everybody is while alive (the Died event doesn't always come)
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		for _, p in Players:GetPlayers() do
+			local c = p.Character
+			local h, r = c and c:FindFirstChildOfClass("Humanoid"), c and c:FindFirstChild("HumanoidRootPart")
+			if h and r and h.Health > 0 then back[p] = entrance(r.Position) end
+		end
+	end
+end)
 local function ready(player)
 	player.CharacterAdded:Connect(function(c)
-		local human = watch(player, c)
 		local to = back[player]
 		back[player] = nil
+		local human = c:WaitForChild("Humanoid")
 		if to then
 			if player.RequestStreamAroundAsync then task.spawn(pcall, player.RequestStreamAroundAsync, player, to.Position) end
 			task.spawn(function() -- the game can still put you on the start pad a moment later: then again
 				for _ = 1, 12 do
 					local r = c:FindFirstChild("HumanoidRootPart")
 					if not c.Parent or human.Health <= 0 then return end
-					if r and (r.Position - to.Position).Magnitude > 60 then c:PivotTo(to + Vector3.new(0, 3.2, 0)) end
+					if r and (r.Position - to.Position).Magnitude > 60 then c:PivotTo(to + Vector3.new(0, 3.2, 0)) c:SetAttribute("Face", to.LookVector) end
 					task.wait(0.15)
 				end
 			end)
@@ -49,8 +55,8 @@ local function ready(player)
 	end)
 end
 Players.PlayerAdded:Connect(ready)
-for _, p in Players:GetPlayers() do ready(p) if p.Character then guns[p] = {ammo = S.Magazine, last = 0} Rifle.give(p.Character) task.spawn(watch, p, p.Character) end end
-Players.PlayerRemoving:Connect(function(p) guns[p] = nil end)
+for _, p in Players:GetPlayers() do ready(p) if p.Character then guns[p] = {ammo = S.Magazine, last = 0} Rifle.give(p.Character) end end
+Players.PlayerRemoving:Connect(function(p) guns[p], back[p] = nil, nil end)
 
 local function good(v) return typeof(v) == "Vector3" and v.X == v.X and v.Y == v.Y and v.Z == v.Z end
 local function knockDown(target)

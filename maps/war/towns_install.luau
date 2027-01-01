@@ -4,12 +4,16 @@ assert(game.Name == "Nations of Warfare", game.Name)
 local Http = game:GetService("HttpService")
 local function get(f) local s = Http:GetAsync(base .. f) local ok, e = loadstring(s, f) assert(ok, f .. ": " .. tostring(e)) return s end
 local RS, SSS, SPS, Store = game.ReplicatedStorage, game.ServerScriptService, game.StarterPlayer.StarterPlayerScripts, game.ServerStorage
-local put = {{RS.War, "Settings", "Settings"}, {RS.War, "Battles", "Battles"}, {SSS, "WarEnemies", "Enemies"}, {SSS, "WarServer", "Server"}, {SPS, "WarTown", "Town"}, {SPS, "WarMap", "Map"}}
+local put = {{RS.War, "Settings", "Settings"}, {RS.War, "Battles", "Battles"}, {SSS, "WarEnemies", "Enemies"}, {SSS, "WarServer", "Server"}, {SPS, "WarTown", "Town"}, {SPS, "WarMap", "Map"}, {SPS, "WarClient", "Client"}}
 for _, p in put do p[4] = get(p[3] .. ".luau") end
 if not Store:FindFirstChild("Backup_BeforeThreeTowns") then
 	local f = Instance.new("Folder") f.Name = "Backup_BeforeThreeTowns"
 	for _, p in put do local s = p[1]:FindFirstChild(p[2]) if s then local x = s:Clone() if x:IsA("BaseScript") then x.Enabled = false end x.Parent = f end end
 	f.Parent = Store
+end
+do -- a script that was added to the list later
+	local f, s = Store.Backup_BeforeThreeTowns, SPS.WarClient
+	if not f:FindFirstChild("WarClient") then local x = s:Clone() x.Enabled = false x.Parent = f end
 end
 for _, p in put do
 	local s = p[1]:FindFirstChild(p[2])
