@@ -128,7 +128,7 @@ for _, d in sp:GetChildren() do if d:IsA("Decal") then d:Destroy() end end
 -- a gray, cloudy light
 local L = game.Lighting
 L.ClockTime, L.Brightness, L.OutdoorAmbient, L.Ambient = 13, 1.6, Color3.fromRGB(122, 127, 134), Color3.fromRGB(96, 99, 104)
-L.ExposureCompensation, L.ShadowSoftness = 0, 0.8
+L.ExposureCompensation, L.ShadowSoftness = 0.25, 0.8
 for _, e in L:GetChildren() do if e:IsA("SunRaysEffect") or e:IsA("DepthOfFieldEffect") then e.Enabled = false end end
 local at = L:FindFirstChildOfClass("Atmosphere") or new("Atmosphere", {}, L)
 at.Density, at.Haze, at.Color, at.Decay, at.Glare, at.Offset = 0.32, 2.2, Color3.fromRGB(168, 173, 180), Color3.fromRGB(110, 115, 122), 0, 0

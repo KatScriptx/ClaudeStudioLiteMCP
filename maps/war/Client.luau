@@ -46,12 +46,12 @@ end
 local COAT, SKIN = Color3.fromRGB(84, 92, 78), Color3.fromRGB(234, 192, 134)
 local arms = {}
 for _, side in {"Right", "Left"} do
-	arms[side] = {sleeve = block(side .. "Sleeve", Vector3.new(0.36, 0.36, 1.5), COAT, Enum.Material.Fabric), cuff = block(side .. "Cuff", Vector3.new(0.39, 0.39, 0.12), Color3.fromRGB(66, 73, 62), Enum.Material.Fabric), hand = block(side .. "Hand", Vector3.new(0.34, 0.34, 0.3), SKIN, Enum.Material.SmoothPlastic)}
+	arms[side] = {sleeve = block(side .. "Sleeve", Vector3.new(0.29, 0.29, 1.5), COAT, Enum.Material.Fabric), cuff = block(side .. "Cuff", Vector3.new(0.32, 0.32, 0.1), Color3.fromRGB(66, 73, 62), Enum.Material.Fabric), hand = block(side .. "Hand", Vector3.new(0.27, 0.27, 0.26), SKIN, Enum.Material.SmoothPlastic)}
 end
 local function setArm(a, shoulder, hand)
 	local cf = CFrame.lookAt(hand, shoulder, cam.CFrame.UpVector)
 	a.hand.CFrame = cf
-	a.cuff.CFrame = cf * CFrame.new(0, 0, -0.18)
+	a.cuff.CFrame = cf * CFrame.new(0, 0, -0.15)
 	a.sleeve.CFrame = cf * CFrame.new(0, 0, -0.9)
 end
 local flash = block("Flash", Vector3.new(0.35, 0.35, 0.5), Color3.fromRGB(255, 190, 90), Enum.Material.Neon)
@@ -86,6 +86,10 @@ end
 -- the screen
 local gui = Instance.new("ScreenGui")
 gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset = "WarHud", false, true
+gui.DisplayOrder = 10
+local scale = Instance.new("UIScale") scale.Parent = gui
+local function fit() scale.Scale = math.clamp(cam.ViewportSize.X / 1000, 0.7, 1) end
+cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit) fit()
 gui.Parent = player:WaitForChild("PlayerGui")
 local function make(class, props, parent) local o = Instance.new(class) for k, v in props do o[k] = v end o.Parent = parent or gui return o end
 local dot = make("Frame", {Size = UDim2.fromOffset(4, 4), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(225, 222, 210), BackgroundTransparency = 0.35, BorderSizePixel = 0})
@@ -295,7 +299,7 @@ Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	if busy == "bolt" then
 		local u = (now - busyAt - 0.18) / (S.BoltTime - 0.18)
 		open, slide, hand = bell(u, 0.08, 0.26, 0.74, 0.9), bell(u, 0.24, 0.44, 0.52, 0.76), bell(u, -0.1, 0.1, 0.9, 1.05)
-		low, roll = bell(u, 0, 0.25, 0.75, 1) * 0.07, bell(u, 0, 0.25, 0.75, 1) * 9
+		low, roll = bell(u, 0, 0.25, 0.75, 1) * 0.13, bell(u, 0, 0.25, 0.75, 1) * 12
 		once("bolt", 0.14, u) once("boltClose", 0.7, u)
 		if u >= 1 then busy = nil if ammo < 1 then reload() end end
 	elseif busy == "reload" then
@@ -312,8 +316,8 @@ Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local bob = walkK * (1 - a * 0.85)
 	local runK = (running and going) and 1 or 0
 	tilt += (runK - tilt) * (1 - exp(-dt * 9))
-	local hip = CFrame.new(0.42, -0.36, -1.0) * CFrame.Angles(rad(1), rad(4), rad(-3))
-	local sights = CFrame.new(0, 0, -0.92)
+	local hip = CFrame.new(0.5, -0.42, -1.45) * CFrame.Angles(rad(1), rad(4), rad(-3))
+	local sights = CFrame.new(0, 0, -1.4)
 	local eye = cam.CFrame * CFrame.Angles(rad((math.random() - 0.5) * shake * 0.9), rad((math.random() - 0.5) * shake * 0.9), 0)
 	if shake > 0.05 then cam.CFrame = eye end
 	local pose = eye * CFrame.identity:Lerp(gunTurn(), a) * hip:Lerp(sights, a)
@@ -346,7 +350,7 @@ end)
 -- you can see your own coat and legs when you look down
 Run:BindToRenderStep("WarBody", Enum.RenderPriority.Last.Value, function()
 	if not char then return end
-	local show = stance ~= "Prone"
+	local show = stance ~= "Prone" and cam.CFrame.LookVector.Y < -0.5 -- only when you look down
 	for _, d in char:GetDescendants() do
 		if d:IsA("BasePart") then
 			local below = d.Name == "Torso" or d.Name == "Left Leg" or d.Name == "Right Leg" or d:GetAttribute("Below")
