@@ -336,7 +336,7 @@ Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local eye = cam.CFrame * CFrame.Angles(rad((math.random() - 0.5) * shake * 0.9), rad((math.random() - 0.5) * shake * 0.9), 0)
 	if shake > 0.05 then cam.CFrame = eye end
 	local pose = eye * CFrame.identity:Lerp(gunTurn(), a) * hip:Lerp(sights, a)
-		* CFrame.new(sin(stepT) * 0.05 * bob + swayX * (1 - a * 0.8), -math.abs(cos(stepT)) * 0.05 * bob + sin(now * 1.6) * 0.008 * (1 - a) + dip * 0.12 + swayY * (1 - a * 0.8) - low, back * 0.9)
+		* CFrame.new(sin(stepT) * 0.05 * bob + swayX * (1 - a * 0.8), -math.abs(cos(stepT)) * 0.05 * bob + sin(now * 1.6) * 0.008 * (1 - a) + dip * 0.12 + swayY * (1 - a * 0.8) - low, back * 0.9 - (busy == "bolt" and low * 2.2 or 0))
 		* CFrame.Angles(rad(kick * 0.9 - low * 60) - rad(14) * tilt, rad(38) * tilt + swayX * 0.4 * (1 - a), rad(roll) + sin(stepT) * 0.03 * bob + rad(14) * tilt)
 		* CFrame.new(0, -0.1 * tilt, 0.1 * tilt)
 	local boltMove = CFrame.new(0, -0.11, slide * 0.34) * CFrame.Angles(0, 0, rad(48) * open) * CFrame.new(0, 0.11, 0)

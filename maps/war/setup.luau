@@ -31,7 +31,6 @@ local function soldier(name, coat, coat2)
 	local torso = limb("Torso", Vector3.new(2, 2, 1), Vector3.new(0, 3, 0), coat)
 	local head = limb("Head", Vector3.new(2, 1, 1), Vector3.new(0, 4.5, 0), SKIN, SM)
 	new("SpecialMesh", {MeshType = Enum.MeshType.Head, Scale = Vector3.new(1.25, 1.25, 1.25)}, head)
-	new("Decal", {Name = "face", Texture = "rbxasset://textures/face.png"}, head)
 	local ra = limb("Right Arm", Vector3.new(1, 2, 1), Vector3.new(1.5, 3, 0), coat)
 	local la = limb("Left Arm", Vector3.new(1, 2, 1), Vector3.new(-1.5, 3, 0), coat)
 	local rl = limb("Right Leg", Vector3.new(1, 2, 1), Vector3.new(0.5, 1, 0), coat2)
@@ -55,9 +54,11 @@ local function soldier(name, coat, coat2)
 		return p
 	end
 	local turn = CFrame.Angles(0, 0, math.rad(90))
+	for _, f in {{-0.2, 0.1, 0.1, 0.2}, {0.2, 0.1, 0.1, 0.2}, {0, -0.24, 0.3, 0.05}} do
+		gear("Face", head, Vector3.new(f[3], f[4], 0.04), CFrame.new(f[1], f[2], -0.61), Color3.fromRGB(34, 28, 24), SM, "Head")
+	end
 	gear("HelmetBrim", head, Vector3.new(0.12, 1.95, 1.95), CFrame.new(0, 0.36, 0) * turn, STEEL, Enum.Material.Metal, "Head", "Cylinder")
-	gear("HelmetMid", head, Vector3.new(0.22, 1.42, 1.42), CFrame.new(0, 0.5, 0) * turn, STEEL, Enum.Material.Metal, "Head", "Cylinder")
-	gear("HelmetTop", head, Vector3.new(0.2, 1.1, 1.1), CFrame.new(0, 0.68, 0) * turn, STEEL, Enum.Material.Metal, "Head", "Cylinder")
+	new("SpecialMesh", {MeshType = Enum.MeshType.Sphere}, gear("HelmetDome", head, Vector3.new(1.46, 0.95, 1.46), CFrame.new(0, 0.42, 0), STEEL, Enum.Material.Metal, "Head"))
 	gear("Collar", torso, Vector3.new(1.3, 0.22, 1.12), CFrame.new(0, 0.95, 0), coat2, F, "Body")
 	gear("Belt", torso, Vector3.new(2.08, 0.24, 1.1), CFrame.new(0, -0.62, 0), LEATHER, SM, "Below")
 	gear("Buckle", torso, Vector3.new(0.3, 0.26, 0.06), CFrame.new(0, -0.62, -0.56), Color3.fromRGB(176, 148, 84), Enum.Material.Metal, "Below")
@@ -127,10 +128,12 @@ sp.Size = Vector3.new(8, 0.2, 8) sp.CFrame = CFrame.new(0, 0.1, 14) sp.Transpare
 for _, d in sp:GetChildren() do if d:IsA("Decal") then d:Destroy() end end
 -- a gray, cloudy light
 local L = game.Lighting
-L.ClockTime, L.Brightness, L.OutdoorAmbient, L.Ambient = 13, 1.6, Color3.fromRGB(122, 127, 134), Color3.fromRGB(96, 99, 104)
-L.ExposureCompensation, L.ShadowSoftness = 0.25, 0.8
+L.ClockTime, L.Brightness, L.OutdoorAmbient, L.Ambient = 13, 1.9, Color3.fromRGB(138, 136, 130), Color3.fromRGB(104, 102, 98)
+L.ExposureCompensation, L.ShadowSoftness = 0.35, 0.8
+L.EnvironmentDiffuseScale, L.EnvironmentSpecularScale = 0, 0.3
+clear(L, "WarColor") new("ColorCorrectionEffect", {Name = "WarColor", Saturation = -0.35, Contrast = 0.08, TintColor = Color3.fromRGB(255, 250, 240)}, L)
 for _, e in L:GetChildren() do if e:IsA("SunRaysEffect") or e:IsA("DepthOfFieldEffect") then e.Enabled = false end end
 local at = L:FindFirstChildOfClass("Atmosphere") or new("Atmosphere", {}, L)
-at.Density, at.Haze, at.Color, at.Decay, at.Glare, at.Offset = 0.32, 2.2, Color3.fromRGB(168, 173, 180), Color3.fromRGB(110, 115, 122), 0, 0
+at.Density, at.Haze, at.Color, at.Decay, at.Glare, at.Offset = 0.42, 8, Color3.fromRGB(190, 190, 188), Color3.fromRGB(150, 150, 148), 0, 0
 workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(8, 7, -14), Vector3.new(0, 3, -32))
 return "ok, parts " .. #room:GetDescendants()

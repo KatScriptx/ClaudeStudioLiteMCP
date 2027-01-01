@@ -10,7 +10,7 @@ return {
 	Kick = 3.1, AimKick = 2.2, -- how far the view jumps up, in degrees
 	AimTime = 0.24, FieldOfView = 75, AimFieldOfView = 44,
 	Sounds = { -- sound, volume, pitch
-		shot = {"rbxassetid://9118173988", 1, 1},
+		shot = {"rbxassetid://103104730555203", 1, 1},
 		bolt = {"rbxassetid://93265832279166", 0.8, 1},
 		boltClose = {"rbxassetid://133390161654321", 0.8, 1},
 		clip = {"rbxassetid://99473608044731", 0.8, 1},

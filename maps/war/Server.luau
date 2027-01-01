@@ -45,7 +45,7 @@ Shoot.OnServerEvent:Connect(function(player, from, way)
 	local target = hit and hit.Instance:FindFirstAncestorOfClass("Model")
 	if not target then return end
 	local part = hit.Instance.Name
-	local damage = (part == "Head" or hit.Instance:GetAttribute("Head")) and S.HeadDamage or (part == "Torso" or hit.Instance:GetAttribute("Body")) and S.BodyDamage or S.LimbDamage
+	local damage = (part == "Head" or hit.Instance:GetAttribute("Head")) and S.HeadDamage or (part == "Torso" or part == "HumanoidRootPart" or hit.Instance:GetAttribute("Body")) and S.BodyDamage or S.LimbDamage
 	local human = target:FindFirstChildOfClass("Humanoid")
 	local left
 	if target:GetAttribute("Target") then
