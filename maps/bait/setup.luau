@@ -36,7 +36,7 @@ while true do
 local server = edit("server", TS.Source, {
 	{[[	{name = "Celestial", value = 2000, color = Color3.fromRGB(90, 250, 255), size = 1.7},
 ]], [[	{name = "Celestial", value = 2000, color = Color3.fromRGB(90, 250, 255), size = 1.7},
-	{name = "Secret", value = 6000, color = Color3.fromRGB(190, 140, 255), size = 1.6}, -- only comes to bait
+	{name = "Secret", value = 3000, color = Color3.fromRGB(190, 140, 255), size = 1.6}, -- only comes to bait
 ]]},
 	{[[local function makePet(tier, pos, name)
 	local info = TIERS[tier]
