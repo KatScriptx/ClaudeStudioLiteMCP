@@ -44,6 +44,10 @@ for _, s in D.solids do
 	local p = new(more.Truss and "TrussPart" or more.Wedge and "WedgePart" or "Part", {Name = name, Size = size, CFrame = CFrame.fromMatrix(at, x, y, x:Cross(y)), Anchored = true, Transparency = 1, CastShadow = false, CanTouch = false}, walls)
 	p.Material = (name == "Floor" or name == "Ramp" or name == "RampWall") and M.Mud or (name == "Bags" or name == "Nest" or name == "Cover") and M.Fabric or M.Wood
 	if more.Mud then p:SetAttribute("Mud", true) end
+	if more.Crate then
+		p.Transparency, p.Color, p.CastShadow = 0, Color3.fromRGB(104, 100, 90), true
+		for _, y in {-0.38, 0.38} do new("Part", {Name = "CrateEdge", Size = Vector3.new(size.X + 0.08, 0.16, size.Z + 0.08), CFrame = p.CFrame * CFrame.new(0, y * size.Y, 0), Color = Color3.fromRGB(78, 76, 70), Material = M.Wood, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false}, looks) end
+	end
 	-- dark earth behind the boards of the way up
 	if name == "RampWall" then new("Part", {Name = "Earth", Size = Vector3.new(0.3, size.Y - 0.2, size.Z), CFrame = p.CFrame * CFrame.new(0, -0.1, 0), Color = Color3.fromRGB(70, 62, 54), Material = M.Mud, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false}, looks) end
 	if more.Cover then p:SetAttribute("Cover", true) end

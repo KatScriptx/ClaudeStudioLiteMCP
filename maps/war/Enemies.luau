@@ -74,6 +74,9 @@ end
 local function clear(a, b) -- wide enough for his shoulders
 	local hit = workspace:Spherecast(a - Vector3.new(0, GRAY and 1.2 or 1.6, 0), 1.1, (b - a) * FLAT, world)
 	if hit and hit.Normal.Y < 0.55 then return false end -- a slope is fine, a wall isn't
+	-- what touches him already is missed by the wide check, so one thin line as well
+	hit = workspace:Raycast(a - Vector3.new(0, 1.9, 0), (b - a) * FLAT, world)
+	if hit and hit.Normal.Y < 0.55 then return false end
 	return not wired(a, b)
 end
 -- A place on the route some studs further than where he is, so he cuts corners in a curve

@@ -143,9 +143,19 @@ def trench(side, z, front, exits, dug, sniper, ladders):
             if rng.random() < .06: continue
             u = a + (b - a) * (i + .5) / n; box(chunk(side, s.P(u, 0, 0).x), rng.choice(("wood", "woodL", "woodD")), s.P(u, mid + rng.uniform(-.08, .08), F + .2 + rng.uniform(-.02, .03)), frame, (.6, .11, 2.35 + rng.uniform(-.25, .2)), .03)
         # fire step: a wooden platform with one lower step
+        # its solid shape is cut in strips, so that it meets in the corners without edges to trip over
+        cut = [(c, h + .25) for c, h in gapsF]
+        for v0, v1 in ((W - 2.3, W - 1.15), (W - 1.15, W)):
+            for a, b in pieces(s, (v0 + v1) / 2, cut): solid("Step", (b - a, S - F, v1 - v0), s.P((a + b) / 2, (v0 + v1) / 2, (S + F) / 2), frame)
+        for k in range(5):
+            v0 = W - 2.3 - 3.9 * (1 - k / 5); v1 = v0 + .78; h0, h1 = (S - F) * k / 5, (S - F) * (k + 1) / 5
+            for a, b in pieces(s, (v0 + v1) / 2, cut):
+                if k: solid("StepRamp", (b - a, h0, .78), s.P((a + b) / 2, (v0 + v1) / 2, F + h0 / 2), frame)
+                solid("StepRamp", (b - a, h1 - h0, .78), s.P((a + b) / 2, (v0 + v1) / 2, F + (h0 + h1) / 2), (UP.cross(s.n), UP, s.n), Wedge=True)
         for a, b in pieces(s, W - 1.2, [(c, h + .25) for c, h in gapsF]):
-            n = max(1, round((b - a) / 5)); solid("Step", (b - a, S - F, 2.3), s.P((a + b) / 2, W - 1.15, (S + F) / 2), frame)
-            solid("StepRamp", (b - a, S - F, 3.9), s.P((a + b) / 2, W - 2.3 - 1.95, (S + F) / 2), (UP.cross(s.n), UP, s.n), Wedge=True)
+            n = max(1, round((b - a) / 5))
+            for u, k in ((a, 1), (b, -1)):
+                if abs(u) < 4: solid("Crate", (1.0, 2.5, 2.1), s.P(u + k * .5, -.35, F + 1.25), frame, Crate=True)
             for k in range(n):
                 c, d = a + (b - a) * k / n, a + (b - a) * (k + 1) / n; g = chunk(side, s.P((c + d) / 2, 0, 0).x); m = (c + d) / 2
                 for j in range(3): box(g, rng.choice(("wood", "woodL")), s.P(m, W - .45 - j * .77, S - .09 + rng.uniform(-.02, .02)), frame, (d - c - .04, .2, .72), .006)
