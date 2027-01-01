@@ -59,6 +59,29 @@ Shoot.OnServerEvent:Connect(function(player, from, way)
 	local damage = (part == "Head" or hit.Instance:GetAttribute("Head")) and S.HeadDamage or (part == "Torso" or part == "HumanoidRootPart" or hit.Instance:GetAttribute("Body")) and S.BodyDamage or S.LimbDamage
 	local human = target:FindFirstChildOfClass("Humanoid")
 	local left
+	local helmet = part == "HelmetDome" and target:GetAttribute("Helmet") == true
+	if helmet then
+		-- it flies off and saves him, once
+		target:SetAttribute("Helmet", false)
+		damage = S.Enemy.HelmetDamage
+		local dome, brim = target:FindFirstChild("HelmetDome"), target:FindFirstChild("HelmetBrim")
+		local fly = dome:Clone()
+		for _, d in fly:GetChildren() do if d:IsA("JointInstance") then d:Destroy() end end
+		fly.CFrame, fly.CanCollide, fly.CanQuery = dome.CFrame, true, false
+		if brim then
+			local b = brim:Clone()
+			for _, d in b:GetChildren() do if d:IsA("JointInstance") then d:Destroy() end end
+			local w = Instance.new("Weld") w.Part0, w.Part1, w.C0, w.Parent = fly, b, dome.CFrame:ToObjectSpace(brim.CFrame), b
+			b.Parent = fly
+			brim:Destroy()
+		end
+		dome:Destroy()
+		fly.Parent = workspace
+		fly.AssemblyLinearVelocity = way.Unit * 16 + Vector3.new(math.random(-6, 6), 26, math.random(-6, 6))
+		fly.AssemblyAngularVelocity = Vector3.new(math.random(-20, 20), math.random(-9, 9), math.random(-20, 20))
+		game:GetService("Debris"):AddItem(fly, 10)
+		War.Noise:FireAllClients("metal", target)
+	end
 	if target:GetAttribute("Target") then
 		if target:GetAttribute("Down") then return end
 		left = target:GetAttribute("Health") - damage
@@ -69,7 +92,7 @@ Shoot.OnServerEvent:Connect(function(player, from, way)
 		human:TakeDamage(damage)
 		left = human.Health
 	else return end
-	Hit:FireClient(player, damage >= S.HeadDamage and "head" or "body", left <= 0, math.floor((hit.Position - from).Magnitude))
+	Hit:FireClient(player, helmet and "helmet" or damage >= S.HeadDamage and "head" or "body", left <= 0, math.floor((hit.Position - from).Magnitude))
 end)
 Act.OnServerEvent:Connect(function(player, what, value)
 	local gun, c = guns[player], player.Character

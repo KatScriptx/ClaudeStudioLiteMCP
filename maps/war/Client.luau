@@ -323,7 +323,7 @@ War.Hit.OnClientEvent:Connect(function(kind, down, distance)
 	local color = (kind == "head" or down) and Color3.fromRGB(214, 62, 44) or Color3.fromRGB(240, 236, 224)
 	for _, f in mark:GetChildren() do f.BackgroundColor3 = color end
 	mark.Visible = true
-	far.Text = (kind == "head" and "HEADSHOT  " or down and "DOWN  " or "") .. distance .. " studs"
+	far.Text = (kind == "head" and "HEADSHOT  " or kind == "helmet" and "HELMET  " or down and "DOWN  " or "") .. distance .. " studs"
 	play("hit")
 	local id = os.clock()
 	mark:SetAttribute("id", id)

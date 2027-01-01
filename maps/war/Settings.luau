@@ -23,6 +23,8 @@ return {
 		Brave = 0.35, -- how often he stays up after a shot
 		-- the charge: he yells and runs at you with the bayonet
 		Charge = 0.5, ChargeSpeed = 19.5, ChargeFrom = {12, 75}, ChargeRest = 16, Stab = 65, -- how often, how fast, from how far, seconds between two charges, damage
+		Dodge = 0.8, DodgeAfter = {0.35, 0.8}, DodgeRest = {1.3, 2.8}, DodgeSpeed = 13, -- when you aim at him: how often he jumps aside, after how long, pause between two, speed
+		HelmetDamage = 35, -- the first shot into his helmet knocks it off instead of killing him
 		Patience = 9, -- after this many seconds in one place he comes around the side
 		Lost = 7, -- after this long without seeing you he walks to where you were
 	},

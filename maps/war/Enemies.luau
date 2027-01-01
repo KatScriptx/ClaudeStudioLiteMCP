@@ -276,7 +276,7 @@ local function charge(e, quick)
 	local function run(goal, free)
 		local way = (goal - e.root.Position) * FLAT
 		if way.Magnitude < 0.1 then return end
-		e.want, e.pace = CFrame.Angles(0, math.noise(os.clock() * 0.9, e.seed) * 0.8 * free, 0) * way.Unit, E.ChargeSpeed
+		e.want, e.pace = CFrame.Angles(0, math.noise(os.clock() * 1.5, e.seed) * 1.7 * free, 0) * way.Unit, E.ChargeSpeed
 	end
 	e.model:SetAttribute("Charging", true)
 	local last, path, step, asked = os.clock() + 7, nil, 2, 0
@@ -368,7 +368,7 @@ local function duel(e)
 	e.model:SetAttribute("Doing", "duel")
 	local scare = e.scares
 	local function scared() return e.scares ~= scare end
-	local low = far(e) > 32 and rng:NextNumber() < 0.35
+	local low = far(e) > 22 and rng:NextNumber() < 0.5 -- down on one knee he is a smaller target
 	aim(e, true)
 	stance(e, low and "Crouch" or "Stand")
 	local what = "done"
@@ -518,17 +518,18 @@ local function spawnOne(n)
 	human.AutoRotate = false
 	for _, st in {"Climbing", "FallingDown", "Ragdoll", "Jumping", "Swimming"} do human:SetStateEnabled(Enum.HumanoidStateType[st], false) end
 	m:SetAttribute("Stance", "Stand")
+	m:SetAttribute("Helmet", true)
 	m:PivotTo(CFrame.new(best.Position + Vector3.new(0, 3.1, 0)) * CFrame.Angles(0, math.pi, 0))
 	Rifle.give(m, true)
 	m.Parent = folder
 	pcall(function() root:SetNetworkOwner(nil) end)
 	local now = os.clock()
 	local e = {model = m, human = human, root = root, stance = "Stand", aiming = false, aware = false, sees = false, spot = root.Position, seenAt = now, spotSince = now, anchor = root.Position,
-		scares = 0, scaredAt = 0, want = Vector3.zero, pace = 0, vel = Vector3.zero, turn = 0, hip = 0, look = root.Orientation.Y / 180 * math.pi, sent = 99, sentAt = 0, clear = false, coverUntil = 0, sharp = 0, dip = 1, turnA = 0, glance = 0, glanceAt = 0, seed = rng:NextNumber(0, 500), streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0}
+		scares = 0, scaredAt = 0, want = Vector3.zero, pace = 0, vel = Vector3.zero, turn = 0, hip = 0, look = root.Orientation.Y / 180 * math.pi, sent = 99, sentAt = 0, clear = false, coverUntil = 0, sights = 0, dodgeAt = between(E.DodgeAfter), dodgeNext = 0, dodgeUntil = 0, dodge = Vector3.zero, sharp = 0, dip = 1, turnA = 0, glance = 0, glanceAt = 0, seed = rng:NextNumber(0, 500), streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0}
 	table.insert(list, e)
 	local before = 100
 	human.HealthChanged:Connect(function(h)
-		if h < before then e.scares += 1 e.scaredAt = os.clock() e.aware = true end
+		if h < before then e.vel *= 0.35 e.scares += 1 e.scaredAt = os.clock() e.aware = true end
 		before = h
 	end)
 	human.Died:Once(function()
@@ -586,6 +587,26 @@ task.spawn(function()
 				e.clear = open(at, seenSpot - Vector3.new(0, 1, 0)) -- nothing in front of you: wide open
 				if (e.anchor - seenSpot).Magnitude > 14 then e.anchor, e.spotSince = seenSpot, now end
 			end
+			-- you aim at him: after a moment he notices, and jumps aside before you shoot
+			local r, _, _, c = nil, nil, nil, nil
+			if e.target then r, _, _, c = body(e.target) end
+			if r and e.sees and c:GetAttribute("Aiming") then
+				local way = (r.CFrame * CFrame.Angles(c:GetAttribute("Pitch") or 0, 0, 0)).LookVector
+				local to = e.root.Position - (r.Position + Vector3.new(0, 1.5, 0))
+				e.sights = way:Dot(to.Unit) > math.cos(math.atan2(2.6, to.Magnitude)) and e.sights + 0.1 or 0
+				if e.sights >= e.dodgeAt and now > e.dodgeNext then
+					e.sights, e.dodgeAt = 0, between(E.DodgeAfter) / E.Skill
+					e.dodgeNext = now + between(E.DodgeRest)
+					if rng:NextNumber() < E.Dodge then
+						local right = (to * FLAT).Unit:Cross(Vector3.yAxis) * (rng:NextNumber() < 0.5 and -1 or 1)
+						if not clear(e.root.Position, e.root.Position + right * 5) then right = -right end
+						if clear(e.root.Position, e.root.Position + right * 5) then
+							e.dodge, e.dodgeUntil = right, now + rng:NextNumber(0.3, 0.5)
+							e.model:SetAttribute("Dodges", (e.model:GetAttribute("Dodges") or 0) + 1)
+						end
+					end
+				end
+			else e.sights = 0 end
 			if e.target and not body(e.target) then e.sees = false if now - e.seenAt > 3 then e.aware, e.target, e.streak, e.notice = false, nil, 0, 0 end end
 		end
 		task.wait(0.1)
@@ -610,12 +631,14 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 		e.sharp *= math.exp(-dt * 1.3)
 		-- running into a sharp turn: he drops some speed, and his weight carries him a bit further the old way
 		local goal = e.want * e.pace
+		local jump = os.clock() < e.dodgeUntil
+		if jump then goal = (e.dodge + e.want * (e.pace > 8 and 0.8 or 0)).Unit * math.max(E.DodgeSpeed, e.pace) end
 		local now = e.vel.Magnitude
 		local bend = now > 2 and goal.Magnitude > 0.5 and math.acos(math.clamp(e.vel.Unit:Dot(goal.Unit), -1, 1)) or 0
 		local dip = 1 - 0.42 * math.clamp((bend - 0.3) / 1.1, 0, 1)
 		e.dip += (dip - e.dip) * (1 - math.exp(-dt * (dip < e.dip and 12 or 3))) -- fast down, slowly back up
 		goal *= e.dip
-		local grip = goal.Magnitude < now and 7.5 or 4.6 -- speeding up takes a moment, braking is a bit faster
+		local grip = jump and 13 or goal.Magnitude < now and 7.5 or 4.6 -- speeding up takes a moment, braking is a bit faster
 		e.vel = e.vel:Lerp(goal, 1 - math.exp(-dt * grip * (1 - 0.25 * math.clamp(bend / 1.4, 0, 1))))
 		-- he doesn't walk into you: at arm's length he stops, and closer than that he steps back
 		local you = e.target and body(e.target)

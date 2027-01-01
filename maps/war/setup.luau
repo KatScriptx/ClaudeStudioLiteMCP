@@ -67,7 +67,11 @@ local function soldier(name, coat, coat2, angry)
 		new("PointLight", {Color = Color3.fromRGB(255, 220, 190), Range = 5, Brightness = 0.8, Shadows = false, Enabled = false}, glow)
 	end
 	gear("HelmetBrim", head, Vector3.new(0.12, 1.95, 1.95), CFrame.new(0, 0.53, 0.06) * turn, STEEL, Enum.Material.Metal, "Head", "Cylinder")
-	new("SpecialMesh", {MeshType = Enum.MeshType.Sphere}, gear("HelmetDome", head, Vector3.new(1.46, 0.95, 1.46), CFrame.new(0, 0.57, 0.06), STEEL, Enum.Material.Metal, "Head"))
+	new("SpecialMesh", {MeshType = Enum.MeshType.Sphere, Scale = Vector3.new(1, 1.58, 1)}, gear("HelmetDome", head, Vector3.new(1.46, 0.6, 1.46), CFrame.new(0, 0.6, 0.06), STEEL, Enum.Material.Metal, "Head"))
+	m.HelmetBrim.CanQuery = false
+	-- the Head part is wider than the head you see, so bullets use this one
+	head.CanQuery = false
+	gear("HeadHit", head, Vector3.new(1.2, 1.2, 1.2), CFrame.new(), SKIN, SM, "Head").Transparency = 1
 	gear("Collar", torso, Vector3.new(1.3, 0.22, 1.12), CFrame.new(0, 0.95, 0), coat2, F, "Body")
 	gear("Belt", torso, Vector3.new(2.08, 0.24, 1.1), CFrame.new(0, -0.62, 0), LEATHER, SM, "Below")
 	gear("Buckle", torso, Vector3.new(0.3, 0.26, 0.06), CFrame.new(0, -0.62, -0.56), Color3.fromRGB(176, 148, 84), Enum.Material.Metal, "Below")
