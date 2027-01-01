@@ -8,6 +8,7 @@ return {
 	HipSpread = 2.4, AimSpread = 0.03, -- degrees
 	Sway = 0.42, CrouchSway = 0.6, ProneSway = 0.3, -- how much the sights drift when aiming, in degrees. Crouch and prone multiply it
 	Kick = 3.1, AimKick = 2.2, -- how far the view jumps up, in degrees
+	CamKick = 4.2, CamAimKick = 3.2, CamRoll = 2.2, CamStay = 0.25, -- the camera: degrees it snaps up, twists, and how much of that stays
 	AimTime = 0.24, FieldOfView = 75, AimFieldOfView = 44,
 	-- you
 	Heal = 12, HealAfter = 8, -- health per second, and how long nobody may hit you first

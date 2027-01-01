@@ -14,6 +14,7 @@ local busy, busyAt, marks = nil, 0, {}
 local aimK, crouchK, stepT, walkK, dip, dipV, mud = 0, 0, 0, 0, 0, 0, false
 local kick, kickV, back, backV, swayX, swayY = 0, 0, 0, 0, 0, 0
 local shake, lastLook, tilt = 0, nil, 0
+local camP, camPV, camY, camYV, camR, camRV, zoom = 0, 0, 0, 0, 0, 0, 0 -- recoil of the camera, in degrees
 local scare, hurtK, hurtFrom, hurtAt, darkK, beat = 0, 0, nil, 0, 0, 0 -- danger
 local breathe, breathing, ring = 0, nil, 0
 
@@ -215,7 +216,15 @@ local function fire()
 	kickV += k * 16
 	backV += 5.5
 	shake = 1
-	look((math.random() - 0.5) * k * 0.5, k * 0.45)
+	-- the camera snaps up and to a side, and settles again
+	local c = aimK > 0.5 and S.CamAimKick or S.CamKick
+	if stance == "Crouch" then c *= 0.85 elseif stance == "Prone" then c *= 0.65 end
+	local side = math.random() < 0.65 and 1 or -1 -- more often to the right, where the bolt is
+	camPV += c * 34
+	camYV += c * side * (6 + math.random() * 7)
+	camRV -= S.CamRoll * side * 34
+	look(0, c * S.CamStay)
+	zoom = 1
 	begin("bolt")
 end
 
@@ -466,9 +475,19 @@ Run:BindToRenderStep("War", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	backV += (-back * 230 - backV * 22) * dt back += backV * dt
 	dipV += (-dip * 120 - dipV * 15) * dt dip += dipV * dt
 	shake *= exp(-dt * 11)
+	zoom *= exp(-dt * 12)
+	local p0, y0 = camP, camY
+	for _ = 1, 3 do -- small steps, so it feels the same at 30 and 60 fps
+		local h = dt / 3
+		camPV += (-camP * 130 - camPV * 17) * h camP += camPV * h
+		camYV += (-camY * 130 - camYV * 15) * h camY += camYV * h
+		camRV += (-camR * 190 - camRV * 15) * h camR += camRV * h
+	end
+	look(y0 - camY, camP - p0)
+	if math.abs(camR) > 0.01 then cam.CFrame *= CFrame.Angles(0, 0, rad(camR)) end
 	aimK = math.clamp(aimK + (aiming and dt or -dt) / S.AimTime, 0, 1)
 	local a = smooth(aimK)
-	cam.FieldOfView = S.FieldOfView + (S.AimFieldOfView - S.FieldOfView) * a + (running and going and 4 or 0) * (1 - a)
+	cam.FieldOfView = S.FieldOfView + (S.AimFieldOfView - S.FieldOfView) * a + (running and going and 4 or 0) * (1 - a) + zoom * 5
 	-- the dot is where the bullet goes, also when the rifle sways
 	local spot = cam:WorldToViewportPoint(cam.CFrame.Position + (cam.CFrame * CFrame.identity:Lerp(gunTurn(), a)).LookVector * 200)
 	dot.Position = UDim2.fromOffset(spot.X, spot.Y)
