@@ -42,8 +42,8 @@ function Pose.solve(s)
 	local lean = (rad(7) * walk + rad(13) * run) * (1 - aim * 0.8) + rad(20) * charge + rad(22) * push + rad(24) * crouch * (1 - aim * 0.6) + rad(5) * aim + breath * rad(1) * (1 - walk)
 	lean = lean * up - rad(16) * s.flinch * up
 	local roll = (rad(3) * swing * walk + s.flinch * rad(9) * s.side) * up
-	local bob = abs(lift) * mix(0.1, 0.26, run) * walk - 0.08 * walk - crouch * 0.1
-	local M = CFrame.new(0, bob * up - 0.35 * prone, -(0.5 * charge + 1.1 * push) * up + 0.3 * s.flinch) * A(-lean - rad(86) * prone, 0, 0) * A(0, -yaw, 0) * A(0, 0, roll)
+	local bob = abs(lift) * mix(0.1, 0.26, run) * walk - 0.08 * walk - crouch * 0.1 - push * 0.35
+	local M = CFrame.new(0, bob * up - 0.35 * prone, -(0.5 * charge + 1.5 * push) * up + 0.3 * s.flinch) * A(-lean - rad(86) * prone, 0, 0) * A(0, -yaw, 0) * A(0, 0, roll)
 	local Rt = M.Rotation
 	local back = Rt:Inverse()
 
@@ -78,7 +78,8 @@ function Pose.solve(s)
 	local big = rad(mix(30, 47, run)) * walk
 	local function leg(side)
 		local k = swing * side
-		local a = k * big + side * -rad(9) * aim * (1 - walk) * 1
+		local a = k * big - side * rad(9) * aim * (1 - walk) - side * rad(5) * (1 - walk) * (1 - aim)
+		a = mix(a, side * -rad(40), push) -- a big step into the stab
 		local raise = max(0, lift * side) * mix(0.16, 0.42, run) * walk
 		-- crouching: the legs go up into the body, one in front and one behind
 		a = mix(a, a * 0.6 + rad(side > 0 and -48 or 56), crouch)
