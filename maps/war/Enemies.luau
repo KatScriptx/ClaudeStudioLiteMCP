@@ -166,10 +166,16 @@ local function fire(e)
 	local r, head, chest, c = body(e.target)
 	if not r then return end
 	local from = eye(e)
-	local want = (head + chest) / 2
+	-- he aims at the part of you that he can really see
+	local want
+	for _, spot in {(head + chest) / 2, head + Vector3.new(0, 0.1, 0), chest} do if open(from, spot) then want = spot break end end
+	local covered = want == nil -- all behind something: the bullet goes into your cover
+	want = want or head
+	local small = want ~= (head + chest) / 2 -- only a bit of you shows
 	local far = (want - from).Magnitude
 	local speed = (r.AssemblyLinearVelocity * FLAT).Magnitude
 	local chance = (E.Hit + math.min(e.streak, 3) * 0.05 - far / 800 - speed * E.HitMoving - (c:GetAttribute("Stance") == "Prone" and 0.12 or 0)) * E.Skill
+	if small then chance -= 0.1 end
 	if e.human.Health < 50 then chance -= 0.08 end
 	local hits = rng:NextNumber() < math.clamp(chance, 0.06, 0.8)
 	if e.streak == 0 and far > E.Warning then hits = false end
@@ -178,7 +184,7 @@ local function fire(e)
 	e.shotAt = os.clock()
 	local way = (want - from).Unit
 	local right = way:Cross(Vector3.yAxis).Unit
-	local off = hits and right * rng:NextNumber(-0.35, 0.35) or right * (rng:NextNumber() < 0.5 and -1 or 1) * rng:NextNumber(1.4, 2.4) + Vector3.new(0, rng:NextNumber(-0.4, 0.9), 0)
+	local off = hits and right * rng:NextNumber(-0.3, 0.3) or right * (rng:NextNumber() < 0.5 and -1 or 1) * rng:NextNumber(1.4, 2.4) + Vector3.new(0, rng:NextNumber(-0.4, 0.9), 0)
 	way = (want + off - from).Unit
 	local p = RaycastParams.new()
 	p.FilterDescendantsInstances = {folder}
@@ -186,7 +192,9 @@ local function fire(e)
 	War.Shown:FireAllClients(e.model, from + way * 2.7 - Vector3.new(0, 0.3, 0), hit and hit.Position or from + way * 400)
 	local who = hit and hit.Instance:FindFirstAncestorOfClass("Model")
 	local human = who and who:FindFirstChildOfClass("Humanoid")
-	if human and human.Health > 0 and Players:GetPlayerFromCharacter(who) then
+	local landed = human and human.Health > 0 and Players:GetPlayerFromCharacter(who) ~= nil
+	e.model:SetAttribute("LastShot", string.format("%s%s%s %s", hits and "aimed" or "missed", covered and " covered" or "", landed and " HIT" or "", landed and "" or hit and hit.Instance.Name or "air"))
+	if landed then
 		human:TakeDamage(E.Damage)
 		who:SetAttribute("HurtAt", workspace:GetServerTimeNow())
 		War.Hurt:FireClient(Players:GetPlayerFromCharacter(who), from)
