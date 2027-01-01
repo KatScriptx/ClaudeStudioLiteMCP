@@ -375,7 +375,8 @@ end
 
 local function wander(e)
 	aim(e, false)
-	local s = spots[rng:NextInteger(1, #spots)]
+	local s
+	for _ = 1, 30 do s = spots[rng:NextInteger(1, #spots)] if s and s.home then break end end
 	local stop = function() return e.aware end
 	if s and s.home then
 		-- now and then he stops halfway and listens
