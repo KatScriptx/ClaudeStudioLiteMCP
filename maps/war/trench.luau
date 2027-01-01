@@ -15,7 +15,7 @@ local MAT = {mud = M.Mud, mudW = M.Mud, wood = M.Wood, woodD = M.Wood, woodL = M
 -- the Roblox materials are darker and redder than Blender's colors, so these are corrected for them
 local TINT = {mud = {142, 124, 104}, mudW = {112, 98, 84}, wood = {112, 110, 104}, woodD = {86, 85, 82}, woodL = {136, 132, 122}, bag = {128, 136, 116}, bagD = {108, 116, 98}, bagL = {148, 152, 130}, tree = {88, 84, 80}}
 local bad, n = {}, 0
-for _, id in {90315996925436, 111364714498667, 80010149548970, 132141366129571, 130702468322209, 105904115913240, 99306817012402, 115804542382482, 133315213300727} do
+for _, id in {90315996925436, 111364714498667, 80010149548970, 132141366129571, 130702468322209, 105904115913240, 99306817012402, 133775180547865, 127030079814833} do
 	local m = game:GetObjects("rbxassetid://" .. id)[1]
 	local parts = m:IsA("BasePart") and {m} or {}
 	for _, p in m:GetDescendants() do if p:IsA("MeshPart") then table.insert(parts, p) end end

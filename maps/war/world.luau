@@ -45,7 +45,7 @@ local function land(file, started)
 				local h, m, w = H[cx + x - 1], M[cx + x - 1], W[cx + x - 1]
 				local sx, ox, qx = table.create(ny), table.create(ny), table.create(ny)
 				for y = 1, ny do
-					local b = (y0 + y - 1) * 4
+					local b = (y0 + y - 1) * 4 + 2 -- Roblox draws the surface half a cell higher than it is filled
 					local sy, oy, qy = table.create(nz), table.create(nz), table.create(nz)
 					for z = 1, nz do
 						local top = h[cz + z]
@@ -135,7 +135,7 @@ task.spawn(function()
 		if what == "things" then things() return end
 		if what == "sea" then sea() return end
 		local t = os.clock()
-		for f = from, to do land(f, t) end
+		for f = from, to do land(f, t) task.wait(0.3) end
 		say(string.format("land done %d-%d in %.0f s", from, to, os.clock() - t))
 	end)
 	if not ok then say("ERROR " .. tostring(e)) end
