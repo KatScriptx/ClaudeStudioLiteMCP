@@ -18,7 +18,7 @@ local function between(r) return rng:NextNumber(r[1], r[2]) end
 -- rays that only see the world, not soldiers
 local world = RaycastParams.new()
 local function refresh()
-	local skip = {folder}
+	local skip = {folder, room:FindFirstChild("Pass")}
 	for _, p in Players:GetPlayers() do if p.Character then table.insert(skip, p.Character) end end
 	world.FilterDescendantsInstances = skip
 end
@@ -53,7 +53,7 @@ end
 local function halt(e) e.want, e.pace = Vector3.zero, 0 end
 local BODY = {AgentRadius = GRAY and 1.8 or 1.1, AgentHeight = 5, AgentCanJump = false}
 local wires = {}
-for _, w in walls:GetChildren() do if w.Name == "Wire" then table.insert(wires, w) end end
+for _, w in GRAY and {} or room.Pass:GetChildren() do if w.Name == "Wire" then table.insert(wires, w) end end
 -- barbed wire: bullets go through it, people don't
 local function wired(a, b)
 	for _, w in wires do
@@ -202,7 +202,8 @@ local function choose(e, around)
 		local taken = false
 		for _, o in list do if o ~= e and o.cover == s then taken = true end end
 		if taken or not hides(s, danger) then continue end -- he would be seen there
-		local score = (s.along and 14 or 0) - (s.at * FLAT - me).Magnitude * (around and 0.7 or 1.1) - math.abs(d - (around and 34 or 48)) * 0.5 + rng:NextNumber(0, 14)
+		local score = (s.along and (e.bold and 0 or 55) or 0) - -- from his own trench, or brave: over the top
+			 (s.at * FLAT - me).Magnitude * (around and 0.7 or 1.1) - math.abs(d - (around and 34 or 48)) * 0.5 + rng:NextNumber(0, 14)
 		if open(head, s.at + Vector3.new(0, 4.6, 0)) then score += 30 end
 		if around then score += math.deg(math.acos(math.clamp(away.Unit:Dot(line), -1, 1))) * 0.9 end
 		if score > bestScore then best, bestScore = s, score end
@@ -499,7 +500,7 @@ local function fight(e)
 	local s = choose(e, camping)
 	if s then
 		e.cover, e.lastCover = s, s.key
-		if camping then e.spotSince = os.clock() end
+		if camping then e.spotSince, e.bold = os.clock(), rng:NextNumber() < E.Bold end
 		-- on a long way he may stop low for a look at you, and then run on
 		local long = ((s.at - e.root.Position) * FLAT).Magnitude
 		local look = long > 30 and rng:NextNumber() < 0.45 and os.clock() + rng:NextNumber(0.7, 1.4)
@@ -588,7 +589,7 @@ local function spawnOne(n)
 	m.Parent = folder
 	pcall(function() root:SetNetworkOwner(nil) end)
 	local now = os.clock()
-	local e = {model = m, human = human, root = root, stance = "Stand", aiming = false, aware = false, sees = false, spot = root.Position, seenAt = now, spotSince = now, anchor = root.Position,
+	local e = {bold = rng:NextNumber() < E.Bold, model = m, human = human, root = root, stance = "Stand", aiming = false, aware = false, sees = false, spot = root.Position, seenAt = now, spotSince = now, anchor = root.Position,
 		scares = 0, scaredAt = 0, want = Vector3.zero, pace = 0, vel = Vector3.zero, turn = 0, hip = 0, look = root.Orientation.Y / 180 * math.pi, sent = 99, sentAt = 0, clear = false, coverUntil = 0, sights = 0, dodgeAt = between(E.DodgeAfter), dodgeNext = 0, dodgeUntil = 0, dodge = Vector3.zero, sharp = 0, dip = 1, turnA = 0, glance = 0, glanceAt = 0, seed = rng:NextNumber(0, 500), streak = 0, ammo = S.Magazine, shotAt = 0, chargedAt = 0, notice = 0}
 	table.insert(list, e)
 	local before = 100

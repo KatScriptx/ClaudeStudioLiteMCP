@@ -5,6 +5,7 @@ local S, Rifle = require(War.Settings), require(War.Rifle)
 local Shoot, Shown, Hit, Act = War.Shoot, War.Shown, War.Hit, War.Act
 local WarShot = game:GetService("ServerStorage"):WaitForChild("WarShot") -- the enemies listen to this
 local guns = {}
+local pass = workspace:FindFirstChild("Trench") and workspace.Trench:FindFirstChild("Pass") -- bullets go through barbed wire
 -- where you start: in the trench, or in the gray practice room
 local begin = S.Map == "Trench" and workspace:FindFirstChild("Trench") and workspace.Trench:FindFirstChild("PlayerStart")
 local pad = workspace:FindFirstChildOfClass("SpawnLocation")
@@ -47,7 +48,9 @@ Shoot.OnServerEvent:Connect(function(player, from, way)
 	local params = RaycastParams.new()
 	local people = {}
 	for _, p in Players:GetPlayers() do if p.Character then table.insert(people, p.Character) end end
-	params.FilterDescendantsInstances = people
+	local skip = table.clone(people)
+	table.insert(skip, pass)
+	params.FilterDescendantsInstances = skip
 	local hit = workspace:Raycast(from, way.Unit * S.Range, params)
 	-- other players: see Rifle.strike
 	for _, o in people do

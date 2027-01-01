@@ -5,6 +5,8 @@ local War = RS:WaitForChild("War")
 local S, Rifle = require(War:WaitForChild("Settings")), require(War:WaitForChild("Rifle"))
 local cam = workspace.CurrentCamera
 local rad, sin, cos, exp = math.rad, math.sin, math.cos, math.exp
+-- bullets go through barbed wire and ladders
+local function pass() local t = workspace:FindFirstChild("Trench") return t and t:FindFirstChild("Pass") end
 local function smooth(x) x = math.clamp(x, 0, 1) return x * x * (3 - 2 * x) end
 local function bell(x, a, b, c, d) return smooth((x - a) / (b - a)) - smooth((x - c) / (d - c)) end -- 0, up from a to b, down from c to d
 
@@ -204,7 +206,7 @@ local function fire()
 	local aim = cam.CFrame * CFrame.identity:Lerp(gunTurn(), smooth(aimK)) * CFrame.Angles(sin(turn) * spread, cos(turn) * spread, 0)
 	local from, way = cam.CFrame.Position, aim.LookVector
 	War.Shoot:FireServer(from, way)
-	local p = RaycastParams.new() p.FilterDescendantsInstances = {char, view}
+	local p = RaycastParams.new() p.FilterDescendantsInstances = {char, view, pass()}
 	local hit = workspace:Raycast(from, way * S.Range, p)
 	if hit then task.delay((hit.Position - from).Magnitude / 2400, impact, hit) end
 	play("shot")
@@ -343,7 +345,7 @@ War.Shown.OnClientEvent:Connect(function(who, from, to)
 	puff(p, Color3.fromRGB(196, 196, 190), 3.4, 7, 1.8):Emit(12)
 	task.delay(0.07, function() p.Transparency = 1 l.Enabled = false end)
 	game:GetService("Debris"):AddItem(p, 3)
-	local params = RaycastParams.new() params.FilterDescendantsInstances = {who, view}
+	local params = RaycastParams.new() params.FilterDescendantsInstances = {who, view, pass()}
 	local hit = workspace:Raycast(from, (to - from) * 1.02, params)
 	local far2 = (to - from).Magnitude
 	if hit and not (char and hit.Instance:IsDescendantOf(char)) then task.delay(far2 / 2400, impact, hit) end

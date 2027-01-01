@@ -9,6 +9,7 @@ local function new(class, props, parent) local o = Instance.new(class) for k, x 
 local old = workspace:FindFirstChild("Trench") if old then old:Destroy() end
 local map = new("Folder", {Name = "Trench"}, workspace)
 local function sub(n) return new("Folder", {Name = n}, map) end
+local pass = sub("Pass") -- solid for people, but bullets and eyes go through: wire, ladders, the edge of the map
 local looks, walls, spots, starts, glow, water = sub("Looks"), sub("Walls"), sub("Spots"), sub("EnemySpawns"), sub("Lights"), sub("Water")
 local MAT = {mud = M.Mud, mudW = M.Mud, wood = M.Wood, woodD = M.Wood, woodL = M.Wood, bag = M.Fabric, bagD = M.Fabric, bagL = M.Fabric, steel = M.Metal, rust = M.CorrodedMetal, tree = M.Wood, rope = M.Fabric, glass = M.Neon, cloth = M.Fabric}
 -- the Roblox materials are darker and redder than Blender's colors, so these are corrected for them
@@ -41,7 +42,7 @@ for _, id in {90315996925436, 111364714498667, 80010149548970, 132141366129571, 
 end
 for _, s in D.solids do
 	local name, size, at, x, y, more = s[1], v(s[2]), AT + v(s[3]), v(s[4]), v(s[5]), s[6]
-	local p = new(more.Truss and "TrussPart" or more.Wedge and "WedgePart" or "Part", {Name = name, Size = size, CFrame = CFrame.fromMatrix(at, x, y, x:Cross(y)), Anchored = true, Transparency = 1, CastShadow = false, CanTouch = false}, walls)
+	local p = new(more.Truss and "TrussPart" or more.Wedge and "WedgePart" or "Part", {Name = name, Size = size, CFrame = CFrame.fromMatrix(at, x, y, x:Cross(y)), Anchored = true, Transparency = 1, CastShadow = false, CanTouch = false}, (more.Wire or more.Edge or more.Truss) and pass or walls)
 	p.Material = (name == "Floor" or name == "Ramp" or name == "RampWall") and M.Mud or (name == "Bags" or name == "Nest" or name == "Cover") and M.Fabric or M.Wood
 	if more.Mud then p:SetAttribute("Mud", true) end
 	if more.Crate then
@@ -51,7 +52,6 @@ for _, s in D.solids do
 	-- dark earth behind the boards of the way up
 	if name == "RampWall" then new("Part", {Name = "Earth", Size = Vector3.new(0.3, size.Y - 0.2, size.Z), CFrame = p.CFrame * CFrame.new(0, -0.1, 0), Color = Color3.fromRGB(70, 62, 54), Material = M.Mud, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false}, looks) end
 	if more.Cover then p:SetAttribute("Cover", true) end
-	if more.Wire or more.Edge or more.Truss then p.CanQuery = false end
 end
 for _, l in D.lights do
 	local p = new("Part", {Name = "Lantern", Size = Vector3.one * 0.2, Position = AT + v(l[1]), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false}, glow)
