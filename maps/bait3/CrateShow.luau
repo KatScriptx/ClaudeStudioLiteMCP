@@ -202,14 +202,14 @@ local function open(info)
 		lastOpen = first + (i - 1) * gap + (bait.Tier >= 4 and 0.55 or 0)
 		if i > 1 then lastOpen = math.max(lastOpen, crates[i - 1].open + 0.15) end
 		crates[i] = {
-			cf = base * CFrame.new(-x, 0, row * 7), body = body, lid = lid, glow = glow, bait = bait, r = r, up = 5.6 + row * 3.4,
+			cf = base * CFrame.new(-x, 0, row * 7), body = body, lid = lid, glow = glow, bait = bait, r = r, up = 5.6 + row * 4.4,
 			drop = (i - 1) * 0.07, open = lastOpen, seed = math.random() * 9, spin = (math.random() - 0.5) * 1.6, color = hex(LOOK[bait.Tier][1]), deep = hex(LOOK[bait.Tier][2]),
 		}
 		glow.Color = crates[i].color
 	end
 	if mine and info.camera then
 		local mid = info.at + info.dir * ((rows - 1) * 3.5) + V(0, rows > 1 and 4.6 or 3.4, 0)
-		local from = info.at - info.dir * (11 + cols * 2.7) + V(0, rows > 1 and 18 or 9 + cols, 0)
+		local from = info.at - info.dir * (n == 1 and 9.3 or 11 + cols * 2.7) + V(0, rows > 1 and 19 or n == 1 and 8 or 9 + cols, 0)
 		takeCamera(CFrame.lookAt(from, mid))
 	end
 
@@ -241,7 +241,7 @@ local function open(info)
 		ring(at, c.color, 16 + c.bait.Tier * 2, true)
 		if c.bait.Tier >= 5 then beam(at, c.color, 3, 3) end
 		c.list = makeBait(c.r.key)
-		c.sign = part(Vector3.one, CFrame.new(at + V(0, c.up + 2.9, 0)), WHITE, {Transparency = 1})
+		c.sign = part(Vector3.one, CFrame.new(at + V(0, c.up + 3.3, 0)), WHITE, {Transparency = 1})
 		local g = make("BillboardGui", {Size = UDim2.fromScale(7, 2.5), LightInfluence = 0, MaxDistance = SEE}, c.sign)
 		local function line(str, y, h, top, low)
 			local t = make("TextLabel", {BackgroundTransparency = 1, Text = str, FontFace = HEAVY, TextScaled = true, TextColor3 = WHITE, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, h)}, g)
