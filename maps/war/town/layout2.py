@@ -121,5 +121,5 @@ t.barricades(main, (96, 132, 172, 206, 240)); t.barricades(east, (14, 60)); t.ba
 for x, z in ((-30, -14), (36, -18), (34, 40), (-84, 44), (-34, 44), (-142, 26)): t.P.append(("Lamp", x, z, 0, 1, None))
 t.scatter(["Crates", "Barrels", "Rubble", "Cart"], 10, 40, 150, 0); t.scatter(["@pine1", "@pine2", "@rock1", "@rock2", "@birch"], 46, 60, 215, 2, lambda x, z: x > -140)
 t.start, t.look, t.truck = (-312, 60), (1, -.12), (-262, 70, 98); t.flag = (-10, -6)
-t.guards = [(-186, 42, "the gate"), (-136, 36, "the gate"), (-92, 30, "the west street"), (-16, 16, "the square"), (22, 2, "the square"), (4, 30, "the square"), (52, -50, "the castle"), (66, 18, "the east street")]
+t.guards = [(-143, 29, "the gate"), (-122, 41, "the gate"), (-92, 30, "the west street"), (-16, 16, "the square"), (22, 2, "the square"), (4, 30, "the square"), (52, -50, "the castle"), (66, 18, "the east street")]
 t.shooters = [((-100, 30), (-165, 38), "a house behind the gate"), ((-46, -46), (-20, 20), "the town hall"), ((20, 60), (0, 10), "the houses at the square"), ("Keep", (40, -20), "the castle", 1), ("Keep", (0, 0), "the top of the castle", 9)]
