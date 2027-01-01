@@ -128,6 +128,13 @@ for _, p in room:GetChildren() do
 		end end
 	end
 end
+-- Does this wall itself hide him? (A wall close to you doesn't count: you only have to step around it)
+local function hides(s, danger)
+	local from = s.at + Vector3.new(0, 2.6, 0)
+	local way = (danger + Vector3.new(0, 1, 0) - from)
+	local hit = workspace:Raycast(from, way.Unit * math.min(5, way.Magnitude), world)
+	return hit ~= nil and hit.Instance == s.part
+end
 local function choose(e, around)
 	local danger = e.spot
 	local me, best, bestScore = e.root.Position * FLAT, nil, -math.huge
@@ -140,8 +147,8 @@ local function choose(e, around)
 		if d < 20 or d > 150 or s.part == e.lastCover then continue end
 		local taken = false
 		for _, o in list do if o ~= e and o.cover == s then taken = true end end
-		if taken or open(head, s.at + Vector3.new(0, 3, 0)) then continue end -- he would be seen there
-		local score = -(s.at - me).Magnitude * 0.7 - math.abs(d - (around and 38 or 65)) * 0.5 + rng:NextNumber(0, 14)
+		if taken or not hides(s, danger) then continue end -- he would be seen there
+		local score = -(s.at - me).Magnitude * 0.7 - math.abs(d - (around and 34 or 48)) * 0.5 + rng:NextNumber(0, 14)
 		if open(head, s.at + Vector3.new(0, 4.6, 0)) then score += 30 end
 		if around then score += math.deg(math.acos(math.clamp(away.Unit:Dot(line), -1, 1))) * 0.9 end
 		if score > bestScore then best, bestScore = s, score end
@@ -343,12 +350,17 @@ local function fight(e)
 		-- on a long way he may stop low for a look at you, and then run on
 		local far = (s.at - e.root.Position * FLAT).Magnitude
 		local look = far > 30 and rng:NextNumber() < 0.45 and os.clock() + rng:NextNumber(0.7, 1.4)
-		local there = go(e, s.at, E.Run, function() return look and os.clock() > look end)
+		-- you moved, and now he would sit on your side of the wall: he changes his mind while he runs
+		local wrong = false
+		local function bad() if not wrong and not hides(s, e.spot) then wrong = true end return wrong end
+		local there = go(e, s.at, E.Run, function() return bad() or (look and os.clock() > look) end)
+		if wrong then e.lastCover = nil return end
 		if look and not there and alive(e) then
 			stance(e, "Crouch")
 			e.face = e.spot
 			pause(e, rng:NextNumber(0.35, 0.9), function() return os.clock() - e.scaredAt < 0.2 end)
-			there = go(e, s.at, E.Run)
+			there = go(e, s.at, E.Run, bad)
+			if wrong then e.lastCover = nil return end
 		end
 		if not there then pause(e, 0.2) return end
 		stance(e, "Crouch")
@@ -367,9 +379,10 @@ local function fight(e)
 		end
 		local wait = between(E.HideTime) / E.Skill
 		if os.clock() - e.scaredAt < 1.5 then wait += between(E.ScaredTime) end
-		pause(e, math.max(wait, e.shotAt + S.BoltTime + 0.1 - os.clock()))
+		-- you came around his wall: no more hiding there
+		local found = pause(e, math.max(wait, e.shotAt + S.BoltTime + 0.1 - os.clock()), function() return s and e.sees and not hides(s, e.spot) end)
 		if not alive(e) then return end
-		-- you came around his cover
+		if found then e.lastCover = nil peek(e) return end
 		-- along the wall to another place, so you never know where he comes up
 		if s and rng:NextNumber() < 0.6 then
 			local w = s.part.Size.X / 2 - 0.8
