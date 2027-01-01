@@ -597,6 +597,18 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 		goal *= e.dip
 		local grip = goal.Magnitude < now and 7.5 or 4.6 -- speeding up takes a moment, braking is a bit faster
 		e.vel = e.vel:Lerp(goal, 1 - math.exp(-dt * grip * (1 - 0.25 * math.clamp(bend / 1.4, 0, 1))))
+		-- he doesn't walk into you: at arm's length he stops, and closer than that he steps back
+		local you = e.target and body(e.target)
+		if you then
+			local gap = (e.root.Position - you.Position) * FLAT
+			local near = gap.Magnitude
+			if near < 4.2 then
+				local out = near > 0.2 and gap.Unit or -e.root.CFrame.LookVector * FLAT
+				local into = -e.vel:Dot(out)
+				if into > 0 then e.vel += out * into end
+				if near < 3.4 then e.vel += out * (3.4 - near) * 30 * dt end
+			end
+		end
 		local speed = e.vel.Magnitude
 		if speed > 0.35 then e.human.WalkSpeed = speed e.human:Move(e.vel.Unit) else e.human:Move(Vector3.zero) end
 		-- down and up little by little
