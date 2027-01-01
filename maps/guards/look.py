@@ -17,7 +17,7 @@ low={}
 for i,k in enumerate(kinds):
     p,up=poses.SLEEP[k] if 'stand' not in sys.argv else (rig.REST.get(k,{}),0); off=(i-(len(kinds)-1)/2)*gap; lo=9; 
     by={}
-    lid={"BrambleBear":"5e3b25","SunLion":"c08040","FrostMammoth":"4a78ad","EmberDragon":"4b4b58"}[k]; P=rig.posed(k,p,up,0)
+    lid={"BrambleBear":"5e3b25","SunLion":"c08040","FrostMammoth":"4a78ad","EmberDragon":"4b4b58","Bull":"56291a","Gorilla":"2b2e37","Crocodile":"3f6a33"}[k]; P=rig.posed(k,p,up,0)
     raw=rig.parts(k,0)
     for (b,n,c,sz,m),q in zip(P,raw):
         x,y,z=q[5][:3,3]

@@ -1,6 +1,10 @@
 import re, numpy as np
 from math import cos, sin, radians
 S=open('rigs.txt').read()
+NEW={}
+for blk in open('specs.txt').read().split('@')[1:]:
+    l=blk.strip().split('\n'); NEW[l[0]]=(l[1][6:],l[2][5:],'\n'.join(l[3:]))
+S+=''.join('\t%s = {%s},\n'%(k,v[0]) for k,v in NEW.items())
 def rx(a): c,s=cos(a),sin(a); return np.array([[1,0,0],[0,c,-s],[0,s,c]])
 def ry(a): c,s=cos(a),sin(a); return np.array([[c,0,s],[0,1,0],[-s,0,c]])
 def rz(a): c,s=cos(a),sin(a); return np.array([[c,-s,0],[s,c,0],[0,0,1]])
@@ -29,8 +33,8 @@ def parts(kind,which=0):
             b,s,n,c,m,sz,cf=l.split(); v=[float(q) for q in cf.split(',')]; m4=M(np.array(v[3:]).reshape(3,3),v[:3]); g=int(s)
             out.append((b,g,n,c,[float(q) for q in sz.split(',')],np.linalg.inv(solve(kind,REST[kind],b,g,{}))@m4))
         return out
-    cols=re.search(kind+r' = \{"(M=.*?)",\s*"(M=.*?)"\}',S,re.S).groups()[which]; C=dict(re.findall(r'(\w)=(\w+)',cols))
-    spec=re.search(r'SPEC\.'+kind+r' = \[\[(.*?)\]\]',S,re.S).group(1)
+    cols=NEW[kind][1] if kind in NEW else re.search(kind+r' = \{"(M=.*?)",\s*"(M=.*?)"\}',S,re.S).groups()[which]; C=dict(re.findall(r'(\w)=(\w+)',cols))
+    spec=NEW[kind][2] if kind in NEW else re.search(r'SPEC\.'+kind+r' = \[\[(.*?)\]\]',S,re.S).group(1)
     def box(b,c,x0,x1,y0,y1,z0,z1,g): out.append((b,g,c,C[c],[x1-x0,y1-y0,z1-z0],M(t=(g*(x0+x1)/2,(y0+y1)/2,(z0+z1)/2))))
     for l in spec.strip().split('\n'):
         t=l.split(); v=[float(q) for q in t[3:]]
@@ -38,6 +42,7 @@ def parts(kind,which=0):
             if t[0] in 'bB': box(t[1],t[2],*v,g)
             else:
                 a,b=np.array([g*v[0],v[1],v[2]]),np.array([g*v[3],v[4],v[5]]); out.append((t[1],g,t[2],C[t[2]],[v[6],v[7],np.linalg.norm(b-a)+.3],M(look(a,b),(a+b)/2)))
+    if kind in NEW: return out
     x0,x1,top,fr,bk=[float(q) for q in re.search(kind+r' = \{([\d.]+, [\d.]+, [\d.]+, [-\d.]+, [\d.]+)\}',S).group(1).split(',')]
     for i,b in enumerate(("FL","BL")):
         z,e=(fr,0) if i==0 else (bk,.5)
