@@ -69,16 +69,16 @@ local function land(file, started)
 end
 local function sea()
 	local W = Enum.Material.Water
-	for _, b in {{0, -4000, 10000, 2000}, {0, 4000, 10000, 2000}, {-4000, 0, 2000, 6000}, {4000, 0, 2000, 6000}} do
+	for _, b in {{0, -3500, 8000, 1000}, {0, 3500, 8000, 1000}, {-3500, 0, 1000, 6000}, {3500, 0, 1000, 6000}} do
 		for x = b[1] - b[3] / 2 + 500, b[1] + b[3] / 2 - 1, 1000 do for z = b[2] - b[4] / 2 + 500, b[2] + b[4] / 2 - 1, 1000 do
-			T:FillBlock(CFrame.new(AT + Vector3.new(x, SEA - 8, z)), Vector3.new(1000, 16, 1000), W)
+			T:FillBlock(CFrame.new(AT + Vector3.new(x, SEA - 4, z)), Vector3.new(1000, 8, 1000), W)
 			task.wait()
 		end end
 	end
 	local old = workspace:FindFirstChild("SeaFloor") if old then old:Destroy() end
 	local f = Instance.new("Folder") f.Name = "SeaFloor" f.Parent = workspace
 	for x = -4, 4 do for z = -4, 4 do if math.abs(x) > 2 or math.abs(z) > 2 then
-		local p = Instance.new("Part") p.Name = "Floor" p.Size = Vector3.new(1200, 8, 1200) p.Position = AT + Vector3.new(x * 1200, SEA - 70, z * 1200) p.Color = Color3.fromRGB(34, 46, 56) p.Material = Enum.Material.Sand p.Anchored = true p.CastShadow = false p.CanTouch = false p.Parent = f
+		local p = Instance.new("Part") p.Name = "Floor" p.Size = Vector3.new(1200, 8, 1200) p.Position = AT + Vector3.new(x * 1200, SEA - 40, z * 1200) p.Color = Color3.fromRGB(34, 46, 56) p.Material = Enum.Material.Sand p.Anchored = true p.CastShadow = false p.CanTouch = false p.Parent = f
 	end end end
 	T.WaterColor, T.WaterReflectance, T.WaterTransparency, T.WaterWaveSize, T.WaterWaveSpeed = Color3.fromRGB(44, 74, 86), 0.5, 0.35, 0.3, 12
 	T:SetMaterialColor(Enum.Material.Mud, Color3.fromRGB(128, 112, 96))
