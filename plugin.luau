@@ -177,47 +177,45 @@ local function playSteps(url, secret, steps)
 		end
 		return "buttons on the screen: " .. table.concat(out, " | ")
 	end
+	local taps = 0
 	function act.tap(step)
 		local b = find(tostring(step.target or ""))
 		if not b then return "PROBLEM: no button called " .. tostring(step.target) .. " on the screen" end
-		if money(b) then return "skipped " .. label(b) .. ", it costs real Robux" end
+		local name = label(b)
+		if money(b) then return "skipped " .. name .. ", it costs real Robux" end
+		local middle = b.AbsolutePosition + b.AbsoluteSize / 2
+		local at = " at " .. math.floor(middle.X) .. "," .. math.floor(middle.Y)
 		local over = covered(b)
+		if over then return "PROBLEM: a player can't tap " .. name .. at .. ", it is covered by " .. over end
 		local got = false
 		local listen = b.Activated:Connect(function() got = true end)
-		local felt = {} -- what the game noticed of the tap
-		local hear = UIS.InputBegan:Connect(function(i) if #felt < 4 then table.insert(felt, i.UserInputType.Name .. " " .. math.floor(i.Position.X) .. "," .. math.floor(i.Position.Y)) end end)
 		local input = UIS:CreateVirtualInput()
-		local middle = b.AbsolutePosition + b.AbsoluteSize / 2
-		local inset = game:GetService("GuiService"):GetGuiInset()
-		local where
-		for i, spot in {middle + inset, middle} do
-			where = i
-			input:SendMousePosition(spot)
-			task.wait(0.05)
-			input:SendMouseButton(spot, Enum.UserInputType.MouseButton1, true)
+		local spot = middle + game:GetService("GuiService"):GetGuiInset()
+		-- a real finger. Roblox has SendTouch, but in RuStudio 0.744 it is still turned off
+		local touched = pcall(function()
+			input:SendTouch(1, Enum.UserInputState.Begin, spot)
 			task.wait(0.08)
-			input:SendMouseButton(spot, Enum.UserInputType.MouseButton1, false)
-			task.wait(0.25)
-			if got or over then break end
+			input:SendTouch(1, Enum.UserInputState.End, spot)
+		end)
+		if not touched and UIS.MouseEnabled then
+			pcall(function()
+				input:SendMousePosition(spot)
+				task.wait(0.05)
+				input:SendMouseButton(spot, Enum.UserInputType.MouseButton1, true)
+				task.wait(0.08)
+				input:SendMouseButton(spot, Enum.UserInputType.MouseButton1, false)
+			end)
 		end
-		local how = ""
-		if not got and not over then
-			-- on a touch screen the mouse does nothing, so choose the button and press Enter, like with a keyboard or controller
-			local gui = game:GetService("GuiService")
-			local was, could = gui.SelectedObject, b.Selectable
-			b.Selectable = true
-			gui.SelectedObject = b
-			task.wait(0.15)
-			input:SendKey(true, Enum.KeyCode.Return)
-			task.wait(0.08)
-			input:SendKey(false, Enum.KeyCode.Return)
-			task.wait(0.25)
-			how = got and " with Enter" or " (selected " .. tostring(gui.SelectedObject) .. ", felt " .. table.concat(felt, "; ") .. ")"
-			pcall(function() b.Selectable = could gui.SelectedObject = was end)
-		end
+		if touched or UIS.MouseEnabled then task.wait(0.25) end
 		listen:Disconnect()
-		hear:Disconnect()
-		return (got and "tapped " or "PROBLEM: the tap didn't reach ") .. label(b) .. how .. " at " .. math.floor(middle.X) .. "," .. math.floor(middle.Y) .. (over and ", it is covered by " .. over or "")
+		if got then return "tapped " .. name .. at end
+		-- on a touch screen: the game's onTap() listens to this, only in Studio
+		taps += 1
+		b:SetAttribute("ClaudeTap", taps)
+		local last = os.clock() + 0.5
+		while b.Parent and b:GetAttribute("ClaudeTapGot") ~= taps and os.clock() < last do task.wait() end
+		if b:GetAttribute("ClaudeTapGot") == taps then task.wait(0.2) return "pressed " .. name .. at end
+		return "couldn't press " .. name .. at .. ", its script has no onTap (this is not a bug in the game)"
 	end
 	function act.key(step)
 		local key = Enum.KeyCode[tostring(step.target)]
@@ -459,7 +457,7 @@ end
 -- Title bar
 local bar = plain(make("TextLabel", frame, {
 	Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Active = true,
-	Text = "          CLAUDE LITE  v22", -- the version: raise it with every change TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = TEXT, TextSize = 13,
+	Text = "          CLAUDE LITE  v23", -- the version: raise it with every change TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = TEXT, TextSize = 13,
 }), Enum.Font.GothamBold)
 make("Frame", frame, {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.fromOffset(0, 40), BackgroundColor3 = LINE, BorderSizePixel = 0})
 local titleGhost = ghost(bar, 2, UDim2.fromOffset(22, 20))
