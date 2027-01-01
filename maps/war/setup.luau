@@ -160,6 +160,6 @@ L.EnvironmentDiffuseScale, L.EnvironmentSpecularScale = 0, 0.3
 clear(L, "WarColor") new("ColorCorrectionEffect", {Name = "WarColor", Saturation = -0.35, Contrast = 0.08, TintColor = Color3.fromRGB(255, 250, 240)}, L)
 for _, e in L:GetChildren() do if e:IsA("SunRaysEffect") or e:IsA("DepthOfFieldEffect") then e.Enabled = false end end
 local at = L:FindFirstChildOfClass("Atmosphere") or new("Atmosphere", {}, L)
-at.Density, at.Haze, at.Color, at.Decay, at.Glare, at.Offset = 0.72, 6, Color3.fromRGB(122, 126, 130), Color3.fromRGB(84, 87, 90), 0, 0
+at.Density, at.Haze, at.Color, at.Decay, at.Glare, at.Offset = 0.58, 6, Color3.fromRGB(122, 126, 130), Color3.fromRGB(84, 87, 90), 0, 0
 workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 34, 30), Vector3.new(-16, 0, -60))
 return "ok, parts " .. #room:GetDescendants()

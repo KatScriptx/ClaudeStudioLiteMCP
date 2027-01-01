@@ -67,5 +67,6 @@ for _, s in D.starts do new("Part", {Name = "Start", Size = Vector3.new(3, 0.1, 
 local a = D.spawn
 new("Part", {Name = "PlayerStart", Size = Vector3.new(4, 0.1, 2), CFrame = CFrame.lookAt(AT + v(a[1]), AT + v(a[1]) + v(a[2])), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false}, map)
 for _, c in workspace:GetChildren() do if c.Name:sub(1, 10) == "TrenchPart" then c:Destroy() end end
+local air = game.Lighting:FindFirstChildOfClass("Atmosphere") if air then air.Density = 0.58 end -- you can just see the other trench
 workspace.CurrentCamera.CFrame = CFrame.lookAt(AT + Vector3.new(0, 26, 84), AT + Vector3.new(-6, 0, 0))
 return n .. " meshes, " .. #D.solids .. " walls, wrong: " .. table.concat(bad, "; ")
