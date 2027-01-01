@@ -45,6 +45,33 @@ local moon = make("Part", {Name = "EventMoon", Anchored = true, CanCollide = fal
 local moonGui = make("BillboardGui", {Size = UDim2.fromScale(230, 230), MaxDistance = 5000, LightInfluence = 0, Enabled = false}, moon)
 make("ImageLabel", {BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Events.List.blood.Icon}, moonGui)
 local now, looked
+-- rain: thin blocks that fall around you, and start again on top
+local drops, places, drift = {}, {}, {}
+local function wet(on)
+	if on and #drops == 0 then
+		for i = 1, player:GetAttribute("LowFx") and 45 or 110 do
+			drops[i] = make("Part", {Name = "Rain", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Size = Vector3.new(0.16, 4.5, 0.16), Color = Color3.fromHex("BFDDF2"), Material = Enum.Material.SmoothPlastic, Transparency = 0.35}, workspace)
+			drift[i] = Vector3.new(math.random(-45, 45), math.random(0, 50), math.random(-10, 80))
+		end
+	elseif not on then
+		for _, p in ipairs(drops) do p:Destroy() end
+		drops, places = {}, {}
+	end
+end
+Run.RenderStepped:Connect(function(dt)
+	if #drops == 0 then return end
+	local cam = workspace.CurrentCamera.CFrame
+	local look = cam.LookVector * Vector3.new(1, 0, 1)
+	look = look.Magnitude > 0.05 and look.Unit or Vector3.zAxis
+	local side = look:Cross(Vector3.yAxis)
+	for i = 1, #drops do
+		local d = drift[i] - Vector3.new(0, 75 * dt, 0)
+		if d.Y < 0 then d = Vector3.new(math.random(-45, 45), 50, math.random(-10, 80)) end
+		drift[i] = d
+		places[i] = CFrame.new(cam.Position + side * d.X + look * d.Z + Vector3.new(0, d.Y - 20, 0)) * CFrame.Angles(0, 0, 0.12)
+	end
+	workspace:BulkMoveTo(drops, places, Enum.BulkMoveMode.FireCFrameChanged)
+end)
 local heaven = Lighting:FindFirstChildOfClass("Sky")
 local normalStars = heaven and heaven.StarCount
 
@@ -58,7 +85,8 @@ local function sky_(event)
 	moonGui.Enabled = event ~= nil and event.Moon == true
 	rain.Rate = 0
 	if heaven then heaven.StarCount = event and event.Clock == 0 and 5000 or normalStars end
-	if not event then return end
+	wet(event ~= nil and event.Rain.Streak == true)
+	if not event or event.Rain.Streak then return end
 	local r = event.Rain
 	rain.Texture = (r.Streak or r.Plain) and "rbxasset://textures/particles/sparkles_main.dds" or event.Icon
 	rain.Color = ColorSequence.new(r.Color or WHITE)
