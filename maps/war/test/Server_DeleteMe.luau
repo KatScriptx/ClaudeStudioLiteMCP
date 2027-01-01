@@ -20,7 +20,7 @@ while true do
 	end
 	for i = math.max(1, #errs - 3), #errs do table.insert(l, errs[i]) end
 	workspace:SetAttribute("TestText", table.concat(l, "\n"))
-	if workspace:GetAttribute("KillAt") == nil then workspace:SetAttribute("KillAt", 75) end
+	if workspace:GetAttribute("KillAt") == nil then workspace:SetAttribute("KillAt", 9999) end
 	if os.clock() - start > workspace:GetAttribute("KillAt") then
 		for _, m in f:GetChildren() do local r = m:FindFirstChild("HumanoidRootPart") if r and r.Position.Z > 700 and not m:GetAttribute("Dead") then m:FindFirstChildOfClass("Humanoid").Health = 0 break end end
 		task.wait(0.4)

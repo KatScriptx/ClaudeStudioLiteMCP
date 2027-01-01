@@ -15,8 +15,8 @@ local function text(y, size, h, color)
 	t.Font, t.TextSize, t.TextColor3, t.TextStrokeTransparency, t.Text, t.Parent = Enum.Font.Oswald, size, color or Color3.fromRGB(232, 228, 214), 0.55, "", gui
 	return t
 end
-local name, left = text(0, 20, 24), text(0, 15, 20)
-left.Position = UDim2.new(0.5, 0, 0, 23)
+local name, left = text(0, 24, 28), text(0, 19, 24)
+left.Position = UDim2.new(0.5, 0, 0, 27)
 local big, under = text(0.24, 46, 54), text(0.24, 20, 28)
 under.Position = UDim2.new(0.5, 0, 0.24, 54)
 big.TextTransparency, big.TextStrokeTransparency, under.TextTransparency, under.TextStrokeTransparency = 1, 1, 1, 1
