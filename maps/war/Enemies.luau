@@ -974,4 +974,15 @@ local function battle(t)
 		end
 	end)
 end
-for _, t in towns do if t.folder:FindFirstChild("Posts") then battle(t) end end
+-- the soldiers of a town come when somebody gets close to it: that keeps the game fast
+for _, t in towns do
+	if not t.folder:FindFirstChild("Posts") then continue end
+	t.folder:SetAttribute("Captured", false)
+	t.folder:SetAttribute("Left", #t.data.guards + #t.data.shooters)
+	task.spawn(function()
+		while true do
+			for _, p in Players:GetPlayers() do local r = body(p) if r and ((r.Position - t.mid) * FLAT).Magnitude < 520 then battle(t) return end end
+			task.wait(1)
+		end
+	end)
+end

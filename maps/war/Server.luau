@@ -21,10 +21,14 @@ local function entrance(at)
 		if s and (Vector3.new(B.at[1], at.Y, B.at[2]) - at).Magnitude < 420 then return s.CFrame end
 	end
 end
+local function watch(player, c)
+	local human = c:WaitForChild("Humanoid")
+	human.Died:Connect(function() local r = c:FindFirstChild("HumanoidRootPart") back[player] = r and entrance(r.Position) end)
+	return human
+end
 local function ready(player)
 	player.CharacterAdded:Connect(function(c)
-		local human = c:WaitForChild("Humanoid")
-		human.Died:Connect(function() local r = c:FindFirstChild("HumanoidRootPart") back[player] = r and entrance(r.Position) end)
+		local human = watch(player, c)
 		local to = back[player]
 		back[player] = nil
 		if to then
@@ -38,7 +42,7 @@ local function ready(player)
 	end)
 end
 Players.PlayerAdded:Connect(ready)
-for _, p in Players:GetPlayers() do ready(p) if p.Character then guns[p] = {ammo = S.Magazine, last = 0} Rifle.give(p.Character) end end
+for _, p in Players:GetPlayers() do ready(p) if p.Character then guns[p] = {ammo = S.Magazine, last = 0} Rifle.give(p.Character) task.spawn(watch, p, p.Character) end end
 Players.PlayerRemoving:Connect(function(p) guns[p] = nil end)
 
 local function good(v) return typeof(v) == "Vector3" and v.X == v.X and v.Y == v.Y and v.Z == v.Z end
