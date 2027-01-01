@@ -169,16 +169,16 @@ local function fire(e)
 	local want = (head + chest) / 2
 	local far = (want - from).Magnitude
 	local speed = (r.AssemblyLinearVelocity * FLAT).Magnitude
-	local chance = (E.Hit + e.streak * 0.08 - far / 700 - speed * 0.014 - (c:GetAttribute("Stance") == "Prone" and 0.12 or 0)) * E.Skill
+	local chance = (E.Hit + math.min(e.streak, 3) * 0.05 - far / 800 - speed * E.HitMoving - (c:GetAttribute("Stance") == "Prone" and 0.12 or 0)) * E.Skill
 	if e.human.Health < 50 then chance -= 0.08 end
 	local hits = rng:NextNumber() < math.clamp(chance, 0.06, 0.8)
-	if e.streak == 0 and far > 22 then hits = false end
+	if e.streak == 0 and far > E.Warning then hits = false end
 	e.streak += 1
 	e.ammo -= 1
 	e.shotAt = os.clock()
 	local way = (want - from).Unit
 	local right = way:Cross(Vector3.yAxis).Unit
-	local off = hits and right * rng:NextNumber(-0.35, 0.35) or right * (rng:NextNumber() < 0.5 and -1 or 1) * rng:NextNumber(1.9, 3.4) + Vector3.new(0, rng:NextNumber(-0.6, 1.3), 0)
+	local off = hits and right * rng:NextNumber(-0.35, 0.35) or right * (rng:NextNumber() < 0.5 and -1 or 1) * rng:NextNumber(1.4, 2.4) + Vector3.new(0, rng:NextNumber(-0.4, 0.9), 0)
 	way = (want + off - from).Unit
 	local p = RaycastParams.new()
 	p.FilterDescendantsInstances = {folder}

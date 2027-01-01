@@ -15,7 +15,8 @@ return {
 	-- the enemy. Skill: 0.7 is easy, 1 is normal, 1.4 is scary good
 	Enemy = {
 		Skill = 1, Count = 1, First = 6, Respawn = 7,
-		Damage = 50, Hit = 0.5, -- how often he hits someone who stands still close by
+		Damage = 50, Hit = 0.64, -- how often he hits someone who stands still close by
+		HitMoving = 0.011, Warning = 45, -- how much harder you are to hit for each stud per second, and from how far his first shot is only a warning
 		Walk = 7, Run = 15, Sight = 95, Hear = 220, -- Sight is short because of the fog
 		LookTime = {0.9, 1.7}, AimTime = {0.8, 1.4}, HideTime = {1, 2.4}, ScaredTime = {1, 2.2}, -- seconds, from and to
 		Brave = 0.35, -- how often he stays up after a shot
