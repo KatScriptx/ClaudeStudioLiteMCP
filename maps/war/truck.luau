@@ -15,6 +15,7 @@ pcall(function() m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent end)
 local BODY = CFrame.new(0, 3.15, 0.2)
 local body
 local function weld(p, to) new("WeldConstraint", {Part0 = to or body, Part1 = p}, p) end
+table.sort(D.TruckBody.solids, function(a, b) return (a[1] == "Frame" and 1 or 0) > (b[1] == "Frame" and 1 or 0) end) -- the heavy body first
 for i, s in D.TruckBody.solids do
 	local p = new("Part", {Name = i == 1 and "Body" or s[1], Size = v(s[2]), CFrame = CFrame.new(v(s[3])), Transparency = 1, CastShadow = false, CanTouch = false, Material = i == 1 and M.Metal or (s[1] == "Side" or s[1] == "Tail") and M.Wood or M.Metal, Massless = i > 1,
 		CustomPhysicalProperties = PhysicalProperties.new(i == 1 and 3 or 0.1, 0.15, 0, 100, 1)}, m)
