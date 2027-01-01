@@ -11,6 +11,8 @@ local map = new("Folder", {Name = "Trench"}, workspace)
 local function sub(n) return new("Folder", {Name = n}, map) end
 local looks, walls, spots, starts, glow, water = sub("Looks"), sub("Walls"), sub("Spots"), sub("EnemySpawns"), sub("Lights"), sub("Water")
 local MAT = {mud = M.Mud, mudW = M.Mud, wood = M.Wood, woodD = M.Wood, woodL = M.Wood, bag = M.Fabric, bagD = M.Fabric, bagL = M.Fabric, steel = M.Metal, rust = M.CorrodedMetal, tree = M.Wood, rope = M.Fabric, glass = M.Neon, cloth = M.Fabric}
+-- the Roblox materials are darker and redder than Blender's colors, so these are corrected for them
+local TINT = {mud = {142, 124, 104}, mudW = {112, 98, 84}, wood = {112, 110, 104}, woodD = {86, 85, 82}, woodL = {136, 132, 122}, bag = {138, 138, 112}, bagD = {116, 118, 96}, bagL = {160, 156, 128}, tree = {88, 84, 80}}
 local bad, n = {}, 0
 for _, id in {90315996925436, 111364714498667, 80010149548970, 132141366129571, 130702468322209, 105904115913240, 81076331703031, 115804542382482, 133315213300727} do
 	local m = game:GetObjects("rbxassetid://" .. id)[1]
@@ -25,6 +27,7 @@ for _, id in {90315996925436, 111364714498667, 80010149548970, 132141366129571, 
 		for _, c in p:GetChildren() do c:Destroy() end
 		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 		p.CFrame = CFrame.new(AT + v(d[1]))
+		if TINT[tone] then r, g, b = table.unpack(TINT[tone]) end
 		p.Color, p.Material = Color3.fromRGB(tonumber(r), tonumber(g), tonumber(b)), MAT[tone]
 		p.RenderFidelity = Enum.RenderFidelity.Automatic
 		p.DoubleSided = tone == "rust"
@@ -46,7 +49,7 @@ for _, s in D.solids do
 end
 for _, l in D.lights do
 	local p = new("Part", {Name = "Lantern", Size = Vector3.one * 0.2, Position = AT + v(l[1]), Anchored = true, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false}, glow)
-	new("PointLight", {Color = Color3.fromRGB(255, 160, 66), Range = l[2], Brightness = l[3], Shadows = l[2] > 15}, p)
+	new("PointLight", {Color = Color3.fromRGB(255, 176, 96), Range = l[2], Brightness = l[3] * 0.7, Shadows = l[2] > 15}, p)
 end
 for _, w in D.water do
 	new("Part", {Name = "Water", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.06, w[2] * 2, w[2] * 2), CFrame = CFrame.new(AT + v(w[1])) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(52, 54, 56), Material = M.SmoothPlastic, Reflectance = 0.28, Transparency = 0.12, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false}, water)
