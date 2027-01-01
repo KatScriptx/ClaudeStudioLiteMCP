@@ -277,7 +277,7 @@ def height(x, z):
         q = hypot(x - cx, z - cz) * (1 + .1 * noise.noise(V((x * .3, z * .3, cx))))
         if q < r + 6: h += (-d * (1 - (q / r) ** 2) if q < r else 0) + .55 * exp(-((q - r) / 1.3) ** 2)
     # hills close the map, behind the trenches it goes up a little
-    h += 9 * smooth(74, 100, abs(x)) + 6 * smooth(62, 84, abs(z))
+    h *= 1 - smooth(70, 92, max(abs(x) - 8, abs(z) + 10)); h -= 3 * smooth(0, 9, max(abs(x) - 97, abs(z) - 79))   # the edge goes under the big island
     for T in (A, B):  # the roof of the dugout
         s = T[2]; d = p - s.o; u, v = d.dot(s.t), -d.dot(s.n) - W
         if v > -.5: h += 1.5 * (1 - smooth(4, 7.5, abs(u))) * (1 - smooth(8, 12, v))
@@ -401,8 +401,6 @@ for i in range(160):
     else: s = rng.choice(segsAB); v = rng.choice((-W + .35, -W + .35, -.2)); p = s.P(rng.uniform(-11, 11), v, F); x, y, z = p; g = chunk("A" if s in A else "B", x)
     r = rng.uniform(.18, .5); tube(g, "mudW", [V((x - r, y - .05, z)), V((x - r * .4, y + r * .35, z + .1)), V((x + r * .5, y + r * .3, z)), V((x + r, y - .05, z))], [r * .3, r * .8, r * .7, r * .2], 6)
 for i in (0, 2, 4): s = B[i]; starts.append(tuple(s.P(4, -2.3, F + .2)))
-for x in (-79, 79): solid("Edge", (2, 40, 140), (x, 12, 0), ((1, 0, 0), UP, (0, 0, 1)), Edge=True)
-for z in (-65, 65): solid("Edge", (160, 40, 2), (0, 12, z), ((1, 0, 0), UP, (0, 0, 1)), Edge=True)
 SPAWN = A[2].P(3, -2.3, F + .2); SPAWN_LOOK = A[2].t
 
 KEEP = globals().get("PART")
