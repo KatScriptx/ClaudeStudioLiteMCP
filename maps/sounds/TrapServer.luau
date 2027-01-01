@@ -248,7 +248,7 @@ local function usedBait(d)
 end
 local STUDIO = Run:IsStudio()
 local potionUntil = 0 -- guardians can't wake up before this time
-local PEN_X = {-93, -31, 31, 93} -- the middle of each pen
+local PEN_X = {-123, -41, 41, 123} -- the middle of each pen
 
 -- the picture and name above a pen belong to the player who has it
 local function showPen(slot)
@@ -511,8 +511,8 @@ end
 -- where pet number n (from 0) stands. A Big Pen has 5 rows of 4
 local function penSpot(d, n)
 	local x = PEN_X[d.slot % 4 + 1]
-	if d.big or d.wide then return Vector3.new(x + (n % 4 - 1.5) * 11.8, TOP, -109 + math.floor(n / 4) * 9) end
-	return Vector3.new(x + (n % 3 - 1) * 14.5, TOP, -107.5 + math.floor(n / 3) * 10.8)
+	if d.big or d.wide then return Vector3.new(x + (n % 4 - 1.5) * 16, TOP, -109 + math.floor(n / 4) * 9) end
+	return Vector3.new(x + (n % 3 - 1) * 20, TOP, -107.5 + math.floor(n / 3) * 10.8)
 end
 local function tidyPen(d)
 	for i, pet in ipairs(d.pets) do
