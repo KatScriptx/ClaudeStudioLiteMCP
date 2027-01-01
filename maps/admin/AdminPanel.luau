@@ -251,7 +251,7 @@ local function fillGrid()
 		c.Rays.Image = "rbxassetid://113191300303143"
 		c.Stats.Rarity.Text = tier[1]
 		fit(c.Stats.Rarity, 16)
-		local mark = make("UIStroke", {Thickness = 9, Color = Color3.fromHex("FFE04A"), ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false}, kid(c, "Edge"))
+		local mark = kid(c, "Edge"):FindFirstChildOfClass("UIStroke")
 		make("TextButton", {BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), ZIndex = 20}, c).Activated:Connect(function() pet = sp.name draw() end)
 		look(c, sp)
 		c.Parent = grid
@@ -325,7 +325,7 @@ draw = function()
 	rebirthText.Text = info and "Rebirths: " .. info.rebirths or "Rebirth"
 	if page == "Pets" then fillGrid() fillWorlds() end
 	for _, f in ipairs(chips) do f() end
-	for _, c in ipairs(petCards) do c.mark.Enabled = c.sp.name == pet end
+	for _, c in ipairs(petCards) do local on = c.sp.name == pet c.mark.Color, c.mark.Thickness = on and Color3.fromHex("FFE04A") or INK, on and 8 or 4 end
 	giveButton.Label.Text = "Give to " .. name
 	spawnButton.Label.Text = "Spawn in " .. (state.worlds[world] or "")
 	for n, b in pairs(timeChips) do paint(b, n == minutes and YELLOW or DARK) end

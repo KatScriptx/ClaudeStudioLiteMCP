@@ -11,19 +11,13 @@ log("panel " .. tostring(panel))
 task.wait(6)
 local me = player.UserId
 local function c(...) local r = f:InvokeServer(...) log(r and r.note or "nil") return r end
-for i, m in ipairs({{"Hedgehog", "", "Starstruck"}, {"Frog", "", "Frozen"}, {"Toucan", "", "Shocked"}, {"Camel", "", "Candied"}, {"Walrus", "", "Cursed"}, {"Otter", "Gold", "Starstruck"}, {"Red Panda", "Rainbow", "Cursed"}, {"Moonfire Kitsune", "", "Starstruck"}}) do c("pet", me, m[1], m[2], m[3], 1) end
-logs = {}
 local cam = workspace.CurrentCamera
 local function look(a, b) cam.CameraType = Enum.CameraType.Scriptable cam.CFrame = CFrame.lookAt(a, b) end
-player.PlayerGui.TrapHud.Enabled = false
-look(Vector3.new(-123, 34, -76), Vector3.new(-123, 21, -102))
-task.wait(7)
-player.PlayerGui.TrapHud.Enabled = true
+logs = {}
 panel.Enabled = true
-task.wait(1) _G.AdminTest("pets") task.wait(5) _G.AdminTest("pick") task.wait(5) c("event", nil, "star", 1) _G.AdminTest("events") task.wait(5)
+task.wait(1) _G.AdminTest("pets") task.wait(1) _G.AdminTest("pick") task.wait(6)
 panel.Enabled = false
-c("stop")
 player.Character.HumanoidRootPart.CFrame = CFrame.new(0, 25, 70)
-look(Vector3.new(0, 44, 50), Vector3.new(0, 24, 120))
-for _, k in ipairs({"star", "storm", "snow", "candy", "blood"}) do c("event", nil, k, 1) log(k) task.wait(12) end
+look(Vector3.new(0, 34, 56), Vector3.new(0, 32, 120))
+for _, k in ipairs({"star", "storm", "snow", "candy", "blood"}) do c("event", nil, k, 1) log(k) task.wait(10) end
 c("stop") log("END")

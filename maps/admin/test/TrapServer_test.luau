@@ -295,7 +295,7 @@ end
 
 -- saving: cash, cage, rebirths, the Index and the pets in the pen
 local DataStoreService = game:GetService("DataStoreService")
-local gotStore, store = pcall(function() return DataStoreService:GetDataStore("TrapAPet_Test14") end)
+local gotStore, store = pcall(function() return DataStoreService:GetDataStore("TrapAPet_Test15") end)
 if not gotStore then warn("[Save] not available:", store) store = nil end
 local LOCK_TIME = 150 -- seconds after which a save that was never closed may be opened by another server
 

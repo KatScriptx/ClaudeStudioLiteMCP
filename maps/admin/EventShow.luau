@@ -39,12 +39,14 @@ local title, sub, clock = line(6, 20, 24), line(28, 14, 20), line(46, 17, 22)
 -- the sky
 local tint = make("ColorCorrectionEffect", {Name = "EventTint"}, Lighting)
 local normalClock = Lighting.ClockTime
-local sky = make("Part", {Name = "EventRain", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, CastShadow = false, Size = Vector3.new(130, 1, 130)}, workspace)
+local sky = make("Part", {Name = "EventRain", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, CastShadow = false, Size = Vector3.new(110, 1, 110)}, workspace)
 local rain = make("ParticleEmitter", {Rate = 0, EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(6, 6)}, sky)
 local moon = make("Part", {Name = "EventMoon", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, CastShadow = false, Size = Vector3.one}, workspace)
 local moonGui = make("BillboardGui", {Size = UDim2.fromScale(230, 230), MaxDistance = 5000, LightInfluence = 0, Enabled = false}, moon)
 make("ImageLabel", {BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Events.List.blood.Icon}, moonGui)
 local now, looked
+local heaven = Lighting:FindFirstChildOfClass("Sky")
+local normalStars = heaven and heaven.StarCount
 
 local function sky_(event)
 	local time = TweenInfo.new(3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
@@ -55,6 +57,7 @@ local function sky_(event)
 	Tween:Create(Lighting, time, {ClockTime = goal}):Play()
 	moonGui.Enabled = event ~= nil and event.Moon == true
 	rain.Rate = 0
+	if heaven then heaven.StarCount = event and event.Clock == 0 and 5000 or normalStars end
 	if not event then return end
 	local r = event.Rain
 	rain.Texture = (r.Streak or r.Plain) and "rbxasset://textures/particles/sparkles_main.dds" or event.Icon
@@ -65,7 +68,7 @@ local function sky_(event)
 	rain.Lifetime, rain.Speed, rain.Acceleration = NumberRange.new(r.Life * 0.8, r.Life), NumberRange.new(r.Speed * 0.8, r.Speed), r.Push
 	rain.EmissionDirection = r.Up and Enum.NormalId.Top or Enum.NormalId.Bottom
 	rain.RotSpeed, rain.Rotation = r.Streak and NumberRange.new(0) or NumberRange.new(-80, 80), r.Streak and NumberRange.new(0) or NumberRange.new(0, 360)
-	rain.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, r.Streak and 0.5 or 0.15), NumberSequenceKeypoint.new(0.85, r.Streak and 0.5 or 0.15), NumberSequenceKeypoint.new(1, 1)})
+	rain.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, r.Streak and 0.25 or 0.1), NumberSequenceKeypoint.new(0.85, r.Streak and 0.25 or 0.1), NumberSequenceKeypoint.new(1, 1)})
 	rain.LightEmission = 0
 	rain.Rate = r.Rate * (player:GetAttribute("LowFx") and 0.4 or 1)
 end
@@ -89,8 +92,8 @@ change()
 Run.RenderStepped:Connect(function()
 	if not now then return end
 	local cam = workspace.CurrentCamera.CFrame
-	sky.CFrame = CFrame.new(cam.Position + Vector3.new(0, now.Rain.Up and -14 or 42, 0) + cam.LookVector * Vector3.new(1, 0, 1) * 30)
-	if now.Moon then moon.CFrame = CFrame.new(cam.Position + Vector3.new(0.25, 0.42, 1).Unit * 900) end
+	sky.CFrame = CFrame.new(cam.Position + Vector3.new(0, now.Rain.Up and -16 or 30, 0) + cam.LookVector * Vector3.new(1, 0, 1) * 42)
+	if now.Moon then moon.CFrame = CFrame.new(cam.Position + Vector3.new(0.3, 0.27, 1).Unit * 900) end
 	local left = math.max(0, math.ceil((state:GetAttribute("Ends") or 0) - workspace:GetServerTimeNow()))
 	clock.Text = string.format("%d:%02d", left // 60, left % 60)
 	for _, o in pairs(icon) do o.Rotation = math.sin(os.clock() * 2.4) * 7 end
