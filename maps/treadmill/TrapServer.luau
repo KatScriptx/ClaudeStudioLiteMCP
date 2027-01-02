@@ -545,7 +545,7 @@ end
 
 -- the pets stroll around in their pen. They keep out of each other's way, and stand still and look at you when you come close
 local PEN_W, PEN_BACK, PEN_FRONT = 28, -110, -73 -- where they can walk, from the middle of the pen
-local ROOM = 7 -- studs between two pets
+local ROOM = 3.6 -- studs around a pet of size 1: big ones get more
 local function petHeight(tier) return TOP + 2.4 * TIERS[tier].size end
 -- a place in the pen with as much room as possible
 local function freeSpot(d, me, tries)
@@ -613,7 +613,7 @@ task.spawn(function()
 					for _, other in ipairs(d.pets) do
 						if other ~= pet and other ~= d.hold then
 							local o = (other.model:GetPivot().Position - pos) * Vector3.new(1, 0, 1)
-							if o.Magnitude < ROOM and (o - step).Magnitude < o.Magnitude then stop = true break end -- somebody is in the way
+							if o.Magnitude < ROOM * (TIERS[pet.tier].size + TIERS[other.tier].size) and (o - step).Magnitude < o.Magnitude then stop = true break end -- somebody is in the way
 						end
 					end
 					if not stop then
