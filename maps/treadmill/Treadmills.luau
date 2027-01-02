@@ -1,7 +1,7 @@
 -- The treadmills: how fast they train you (studs a second, every second), and what they cost
 return {
 	List = {
-		{name = "Basic", rate = 0.015, cost = 0, color = Color3.fromRGB(150, 160, 184)},
+		{name = "Basic", rate = 0.015, cost = 0, color = Color3.fromRGB(222, 228, 242)},
 		{name = "Rare", rate = 0.025, cost = 500, color = Color3.fromRGB(70, 160, 255)},
 		{name = "Epic", rate = 0.045, cost = 5000, color = Color3.fromRGB(175, 90, 255)},
 		{name = "Legendary", rate = 0.08, cost = 40000, color = Color3.fromRGB(255, 200, 40)},
