@@ -543,25 +543,96 @@ local function drop(player, d)
 	chase(zone.home, player)
 end
 
--- where pet number n (from 0) stands. A Big Pen has 5 rows of 4
-local function penSpot(d, n)
+-- the pets stroll around in their pen. They keep out of each other's way, and stand still and look at you when you come close
+local PEN_W, PEN_BACK, PEN_FRONT = 28, -110, -73 -- where they can walk, from the middle of the pen
+local ROOM = 7 -- studs between two pets
+local function petHeight(tier) return TOP + 2.4 * TIERS[tier].size end
+-- a place in the pen with as much room as possible
+local function freeSpot(d, me, tries)
 	local x = PEN_X[d.slot % 4 + 1]
-	if d.big or d.wide then return Vector3.new(x + (n % 4 - 1.5) * 16, TOP, -109 + math.floor(n / 4) * 9) end
-	return Vector3.new(x + (n % 3 - 1) * 20, TOP, -107.5 + math.floor(n / 3) * 10.8)
+	local best, most = nil, -1
+	for _ = 1, tries or 12 do
+		local at = Vector3.new(x + rng:NextNumber(-PEN_W, PEN_W), TOP, rng:NextNumber(PEN_BACK, PEN_FRONT))
+		local room = 100
+		for _, pet in ipairs(d.pets) do
+			if pet ~= me and pet ~= d.hold then
+				room = math.min(room, ((pet.model:GetPivot().Position - at) * Vector3.new(1, 0, 1)).Magnitude, pet.goal and (pet.goal - at).Magnitude or 100)
+			end
+		end
+		if room > most then best, most = at, room end
+	end
+	return best
 end
+-- pets that are not on the ground of their pen get a place in it
 local function tidyPen(d)
-	for i, pet in ipairs(d.pets) do
-		local at = pet.model:GetPivot()
-		pet.model:PivotTo(at + (penSpot(d, i - 1) + Vector3.new(0, 2.4 * TIERS[pet.tier].size, 0) - at.Position))
+	local x = PEN_X[d.slot % 4 + 1]
+	for _, pet in ipairs(d.pets) do
+		if pet ~= d.hold then
+			local at = pet.model:GetPivot()
+			local p, y = at.Position, petHeight(pet.tier)
+			if math.abs(p.X - x) > PEN_W + 2 or p.Z < PEN_BACK - 2 or p.Z > PEN_FRONT + 2 or math.abs(p.Y - y) > 0.5 then
+				local to = freeSpot(d, pet, 20)
+				pet.goal, pet.rest = nil, rng:NextNumber(1, 3)
+				pet.model:PivotTo(CFrame.new(to.X, y, to.Z) * at.Rotation)
+			end
+		end
 	end
 end
+task.spawn(function()
+	local odd = false
+	while true do
+		local dt = task.wait(0.05)
+		odd = not odd
+		for player, d in pairs(data) do
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			for _, pet in ipairs(d.pets) do
+				local rig = pet.model:GetAttribute("Rig") -- the Kitsune is not smoothed on the screen, so it moves twice as often
+				pet.owed = (pet.owed or 0) + dt
+				if pet == d.hold or not pet.model.Parent or not (rig or odd) then continue end
+				local time = math.min(pet.owed, 0.3)
+				pet.owed = 0
+				local pos = pet.model:GetPivot().Position
+				local you = root and (root.Position - pos) * Vector3.new(1, 0, 1)
+				if you and you.Magnitude < 11 then
+					pet.goal, pet.rest = nil, rng:NextNumber(0.6, 2)
+					if not pet.looks and you.Magnitude > 1 then
+						pet.looks = true
+						pet.model:PivotTo(CFrame.lookAt(pos, pos + you))
+					end
+					continue
+				end
+				pet.looks = nil
+				pet.rest = (pet.rest or rng:NextNumber(0, 4)) - time
+				if pet.rest > 0 then continue end
+				if not pet.goal then pet.goal = freeSpot(d, pet, 5) end
+				local gap = (pet.goal - pos) * Vector3.new(1, 0, 1)
+				local stop = gap.Magnitude < 1
+				if not stop then
+					local step = gap.Unit * math.min(WILD_SPEED * time, gap.Magnitude)
+					for _, other in ipairs(d.pets) do
+						if other ~= pet and other ~= d.hold then
+							local o = (other.model:GetPivot().Position - pos) * Vector3.new(1, 0, 1)
+							if o.Magnitude < ROOM and (o - step).Magnitude < o.Magnitude then stop = true break end -- somebody is in the way
+						end
+					end
+					if not stop then
+						local at = Vector3.new(pos.X + step.X, petHeight(pet.tier), pos.Z + step.Z)
+						local cf = CFrame.lookAt(at, at + gap)
+						if rig then pet.model:PivotTo(cf) else pet.model.PrimaryPart.CFrame = cf end
+					end
+				end
+				if stop then pet.goal, pet.rest = nil, rng:NextNumber(1.5, 6) end
+			end
+		end
+	end
+end)
 
 -- puts a pet in the player's pen
 local function addPet(d, model, tier, name, kind)
 	model:SetAttribute("Place", nil)
-	local n = #d.pets
-	local pos = penSpot(d, n)
-	model:PivotTo(model:GetPivot() + (pos + Vector3.new(0, 2.4 * TIERS[tier].size, 0) - model:GetPivot().Position))
+	local to = freeSpot(d, nil, 20)
+	model:PivotTo(CFrame.new(to.X, petHeight(tier), to.Z) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
 	table.insert(d.pets, {model = model, value = TIERS[tier].value * Kinds.Mult(kind), tier = tier, name = name, kind = kind})
 end
 
