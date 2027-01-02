@@ -30,7 +30,7 @@ if asset then
 			p = p:Clone()
 			for _, x in p:GetChildren() do x:Destroy() end
 			if (p.Size - q[3]).Magnitude > 0.3 then table.insert(wrong, q[1] .. " " .. tostring(p.Size)) end
-			p.Name, p.Size, p.CFrame, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = q[1]:match("^%a+_(%w+)_"), q[3], CFrame.new(q[2]), true, false, false, false
+			p.Name, p.Size, p.CFrame, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = q[1]:match("^%a+_(%w+)_"), q[3], CFrame.new(q[2]) * CFrame.Angles(0, math.pi, 0), true, false, false, false
 			p.Color, p.Material = Color3.fromRGB(tonumber(r), tonumber(g), tonumber(b)), q[4] and Enum.Material.Neon or Enum.Material.SmoothPlastic
 			p.TextureID = ""
 			p.Parent = m
