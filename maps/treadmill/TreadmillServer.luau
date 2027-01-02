@@ -34,6 +34,7 @@ return function(ctx)
 		end
 		s.owner = owner
 		s.model:SetAttribute("Owner", owner and owner.UserId or 0)
+		s.model:SetAttribute("Running", owner ~= nil and data[owner].onMill == true)
 		paint(s.screen, owner and data[owner])
 		if owner then owner:SetAttribute("Mill", tier) owner:SetAttribute("MillPen", n) owner:SetAttribute("Speed", data[owner].speed) end
 	end
