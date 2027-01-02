@@ -829,6 +829,7 @@ local function kitsuneVisit(player, root)
 	for other in pairs(data) do say(other, "The KITSUNE came to " .. player.DisplayName .. "'s Moon Berry!") end
 end
 
+local mills -- the treadmills, see below
 remote.OnServerEvent:Connect(function(player, action)
 	local d = data[player]
 	local root = rootOf(player)
@@ -924,7 +925,7 @@ local admin = require(SSS:WaitForChild("AdminServer"))({
 })
 
 -- the treadmills (the script TreadmillServer)
-local mills = require(SSS:WaitForChild("TreadmillServer"))({data = data, map = map, TOP = TOP, PEN_X = PEN_X, say = say, sfx = sfx, rootOf = rootOf, retune = function(player) setSpeed(player, WALK_SPEED) end})
+mills = require(SSS:WaitForChild("TreadmillServer"))({data = data, map = map, TOP = TOP, PEN_X = PEN_X, say = say, sfx = sfx, rootOf = rootOf, retune = function(player) setSpeed(player, WALK_SPEED) end})
 
 local DAILY = 20 * 3600 -- seconds between two free crates
 local function dailyLeft(d) return math.max(0, (d.daily or 0) + DAILY - os.time()) end
