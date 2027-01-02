@@ -4,7 +4,7 @@ assert(game.Name == "Trap A Pet", game.Name)
 local Http = game:GetService("HttpService")
 local function get(f) local s = Http:GetAsync(base .. f) local good, problem = loadstring(s, f) assert(good, f .. ": " .. tostring(problem)) return s end
 local RS, SSS, SP, Store = game.ReplicatedStorage, game.ServerScriptService, game.StarterPlayer.StarterPlayerScripts, game.ServerStorage
-local src = {server = get("TrapServer.luau"), mills = get("TreadmillServer.luau"), list = get("Treadmills.luau"), client = get("TreadmillClient.luau")}
+local src = {server = get("TrapServer.luau"), mills = get("TreadmillServer.luau"), list = get("Treadmills.luau"), client = get("TreadmillClient.luau"), admin = get("AdminServer.luau"), panel = get("AdminPanel.luau")}
 if not Store:FindFirstChild("Backup_BeforeTreadmills") then
 	local c = SSS.TrapServer:Clone()
 	c.Name, c.Enabled = "Backup_BeforeTreadmills", false
@@ -64,5 +64,6 @@ end
 put("ModuleScript", "Treadmills", RS.Modules, src.list)
 put("ModuleScript", "TreadmillServer", SSS, src.mills)
 put("LocalScript", "TreadmillClient", SP, src.client)
+SSS.AdminServer.Source, Store.AdminPanel:FindFirstChild("AdminPanel", true).Source = src.admin, src.panel
 SSS.TrapServer.Source = src.server
 return "installed"

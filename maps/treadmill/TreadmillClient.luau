@@ -40,6 +40,22 @@ local shade = make("UIGradient", {Rotation = 90}, buy)
 local price = text(buy, UDim2.new(1, -16, 0.7, 0), UDim2.new(0, 8, 0.15, 0))
 price.TextXAlignment = Enum.TextXAlignment.Center
 buy.Activated:Connect(function() remote:FireServer("treadmill") end)
+local off = make("TextButton", {Text = "", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(180, 50), Position = UDim2.new(0.5, 0, 0, -12), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 3}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 8)}, off)
+make("UIStroke", {Thickness = 4, Color = DARK, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, off)
+make("UIGradient", {Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 130, 110), Color3.fromRGB(214, 40, 40))}, off)
+local offText = text(off, UDim2.fromScale(0.9, 0.7), UDim2.fromScale(0.05, 0.15))
+offText.Text, offText.TextXAlignment = "GET OFF", Enum.TextXAlignment.Center
+local mine
+local function getOff()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not (mine and root and T.On(root.Position, mine:GetPivot().Position)) then return end
+	local spot = mine:GetPivot().Position
+	local at = Vector3.new(spot.X, root.Position.Y, spot.Z + 9)
+	root.CFrame = CFrame.lookAt(at, at + Vector3.new(0, 0, 1)) -- behind the treadmill, looking into the lobby
+end
+off.Activated:Connect(getOff)
+game:GetService("UserInputService").JumpRequest:Connect(getOff) -- jumping gets you off too
 local function commas(n)
 	local s, k = tostring(n), nil
 	repeat s, k = s:gsub("^(%d+)(%d%d%d)", "%1,%2") until k == 0
@@ -64,14 +80,13 @@ end
 
 local belts = {} -- per treadmill: the stripes that run over its belt
 local LONG, GAP = 9.4, 1.34
-local clock = 0
+local since = 0 -- how long you have been on it
 Run.RenderStepped:Connect(function(dt)
-	clock += dt
 	local cam = workspace.CurrentCamera
 	scale.Scale = math.clamp(math.min(cam.ViewportSize.X / 1100, cam.ViewportSize.Y / 620), 0.55, 1.3)
 	local char = player.Character
 	local human, root = char and char:FindFirstChildOfClass("Humanoid"), char and char:FindFirstChild("HumanoidRootPart")
-	local mine
+	mine = nil
 	for _, m in folder:GetChildren() do
 		if m:GetAttribute("Owner") == player.UserId then mine = m end
 		local b = belts[m]
@@ -96,15 +111,19 @@ Run.RenderStepped:Connect(function(dt)
 	if mine and root and human and human.Health > 0 then
 		local spot = mine:GetPivot().Position
 		near = ((root.Position - spot) * Vector3.new(1, 0, 1)).Magnitude < 13
-		if mine:GetAttribute("Running") and T.On(root.Position, spot) and human.MoveDirection.Magnitude < 0.1 then
+		local on = T.On(root.Position, spot)
+		off.Visible = on
+		if not on then since = 0 end
+		if on and mine:GetAttribute("Running") and human.MoveDirection.Magnitude < 0.1 then
+			since += dt
 			running = true
-			-- slide to the middle of the belt and look at the screen
-			local to = CFrame.new(spot.X, root.Position.Y, spot.Z + 0.4)
-			root.CFrame = root.CFrame:Lerp(to, math.min(1, dt * 8))
-			root.AssemblyLinearVelocity = Vector3.new(0, math.min(root.AssemblyLinearVelocity.Y, 0), 0)
+			if since < 0.6 then -- only at the start: slide to the middle and look at the screen. After that you can always walk off
+				root.CFrame = root.CFrame:Lerp(CFrame.new(spot.X, root.Position.Y, spot.Z + 0.4), math.min(1, dt * 10))
+				root.AssemblyLinearVelocity = Vector3.new(0, math.min(root.AssemblyLinearVelocity.Y, 0), 0)
+			end
 			local t = runTrack(char, human)
 			if t and not t.IsPlaying then t:Play(0.15) end
-			if t then t:AdjustSpeed(0.9 + (player:GetAttribute("Speed") or 0) / T.Max * 0.8) end
+			if t then t:AdjustSpeed(0.9 + (player:GetAttribute("Speed") or 0) / T.Max * 1.1) end
 		end
 	end
 	if not running and track and track.IsPlaying then track:Stop(0.15) end

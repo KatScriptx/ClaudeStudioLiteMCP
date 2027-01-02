@@ -55,6 +55,15 @@ return function(ctx)
 		ctx.say(player, nextOne.name .. " Treadmill! You train faster now.")
 		ctx.sfx(player, "upgrade")
 	end
+	-- the admin panel: n more or less speed
+	function mills.give(player, d, n)
+		d.speed = math.clamp(d.speed + n, 0, T.Max)
+		player:SetAttribute("Speed", d.speed)
+		local s = stand[d.slot % 4 + 1]
+		if s and s.owner == player then paint(s.screen, d) end
+		if not d.carry then ctx.retune(player) end
+		return T.Start + d.speed
+	end
 	-- ten times a second for every player
 	function mills.tick(player, d, root)
 		local n = d.slot % 4 + 1

@@ -917,6 +917,7 @@ local events = require(SSS:WaitForChild("EventServer"))({
 local admin = require(SSS:WaitForChild("AdminServer"))({
 	data = data, Kinds = Kinds, Events = Events, TIERS = TIERS, Species = PetModels.Species, zones = zones, wild = wild, events = events, say = say, sayAll = sayAll, sfx = sfx, save = save,
 	addPet = addPet, makePet = makePet, spawnPet = spawnPet, pushAll = trade.pushAll,
+	speed = function(player, d, n) return mills.give(player, d, n) end, WALK_SPEED = WALK_SPEED,
 	commas = function(n)
 		local str, k = string.format("%d", n), nil
 		repeat str, k = str:gsub("^(%d+)(%d%d%d)", "%1,%2") until k == 0
