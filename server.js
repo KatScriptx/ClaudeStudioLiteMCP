@@ -164,6 +164,7 @@ function buildServer(connection = { open: true, who: "Gemini" }) {
   require("./engine").tools(server);
   require("./penpot")(server);
   require("./art")(server);
+  require("./robux")(server);
   require("./ipadblender")(server);
   server.tool("create_script",
     "Create or update a saved script in Studio Lite. Code must be Lua 5.1. Runs right away, unless it says it is waiting for the user to tap Run",
