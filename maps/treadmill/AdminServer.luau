@@ -1,6 +1,6 @@
 -- The admin panel. Only the owner of the game and the people in ADMINS get it, and the server checks that again for every single command.
 -- To add somebody: put his Roblox user id in the list, like {123456, 789}
-local ADMINS = {}
+local ADMINS = {1409958563} -- a1exsopro
 
 return function(api)
 	local data, Kinds, Events, TIERS = api.data, api.Kinds, api.Events, api.TIERS
